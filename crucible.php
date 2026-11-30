@@ -16,6 +16,10 @@ return Crucible::configure()
     // The type-test example runs too, through PHPStan (D-130).
     ->typeTests('examples/07-type-tests')
     ->source(include: ['src'])
-    // The browser tier, pointed at the gitignored oracle install;
-    // tests that visit() skip themselves when it is absent.
-    ->browser(playwrightRoot: __DIR__ . '/browser-oracle');
+    // The browser tier, pointed at the gitignored oracle install, or at the
+    // install CRUCIBLE_PLAYWRIGHT_ROOT names (ORACLES.md), as every browser
+    // test's own helper reads it; tests that visit() skip themselves when
+    // neither is there.
+    ->browser(playwrightRoot: \is_string(\getenv('CRUCIBLE_PLAYWRIGHT_ROOT')) && \getenv('CRUCIBLE_PLAYWRIGHT_ROOT') !== ''
+        ? \getenv('CRUCIBLE_PLAYWRIGHT_ROOT')
+        : __DIR__ . '/browser-oracle');

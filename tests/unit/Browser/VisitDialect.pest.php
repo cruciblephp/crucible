@@ -13,9 +13,13 @@ declare(strict_types=1);
  * example shape (spec/pest-api.md §6), fluent chain and all.
  */
 
+// The root crucible.php gives visit(): CRUCIBLE_PLAYWRIGHT_ROOT when set (ORACLES.md), the oracle install otherwise.
 function browserOracleReady(): bool
 {
-    return \is_file(\dirname(__DIR__, 3) . '/browser-oracle/node_modules/.bin/playwright');
+    $env  = \getenv('CRUCIBLE_PLAYWRIGHT_ROOT');
+    $root = \is_string($env) && $env !== '' ? $env : \dirname(__DIR__, 3) . '/browser-oracle';
+
+    return \is_file($root . '/node_modules/.bin/playwright');
 }
 
 \it('may visit a page and chain assertions', function (): void {
