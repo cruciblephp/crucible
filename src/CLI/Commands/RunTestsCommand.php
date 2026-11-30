@@ -1730,9 +1730,13 @@ final class RunTestsCommand
             return null;
         }
 
-        $key      = $options->view ?? MapView::DEFAULT_KEY;
-        $declared = ['fullscreen', 'colors', 'columns', 'results', 'reverseList', 'compact', 'configuration', 'issues', 'aliased'];
-        $params   = $configuration->progressViews[$key]['params'] ?? [];
+        $key    = $options->view ?? MapView::DEFAULT_KEY;
+        $params = $configuration->progressViews[$key]['params'] ?? [];
+
+        // What the map takes, read from its own #[ProgressView]: a list
+        // kept here drifted once, and the param it missed reached every
+        // view but the default one.
+        $declared = array_column((new ProgressViewRegistry([$key => ['class' => MapView::class, 'params' => []]]))->describe($key)->params, 'name');
 
         foreach ($this->viewParams($options, $configuration, $configurationPath) as $name => $value) {
             if ($value !== null && in_array($name, $declared, true)) {
