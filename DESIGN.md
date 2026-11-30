@@ -8113,8 +8113,10 @@ names, the run order and analysis").
   `Cache written by Crucible X, flushed for Y.` Files the manifest does not list, the result
   cache and the dependency index among them, are not touched: they carry their own keys.
 - **The declarations are data.** `declared-names.json` (version 1) holds the declared names
-  by their `ForeignNames` value, sorted, and the manifest lists it. PHPStan cannot run
-  `crucible.php`; it can read this. It is rewritten only when the declarations change, so a
+  by their `ForeignNames` value, sorted, and every declaration's line and map, declared or
+  not, so a reader names the class to import for a declared name and the line to add for an
+  undeclared one without running Crucible's code. The manifest lists it. PHPStan cannot run
+  `crucible.php`; it can read this. It is rewritten only when its content changes, so a
   reader that tracks the file re-reads it only then.
 - **Before the checks, after a listing.** Both happen once the selection is known and before
   any check runs, so a check in the same run reads this run's declarations. A listing

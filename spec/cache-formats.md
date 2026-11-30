@@ -134,13 +134,27 @@ and rewritten only when the declarations change.
 ```json
 {
     "version": 1,
-    "declared": ["mockery", "phpunit"]
+    "declared": ["phpunit"],
+    "names": {
+        "mockery": {
+            "declaration": "->mockeryCompatibility()",
+            "aliases": {"Mockery": "LucianoPereira\\Crucible\\Double\\Mockery\\MockeryApi"}
+        },
+        "phpunit": {
+            "declaration": "->phpunitCompatibility()",
+            "aliases": {"PHPUnit\\Framework\\TestCase": "LucianoPereira\\Crucible\\Framework\\TestCase"}
+        }
+    }
 }
 ```
 
 - `declared`: each declaration's name, sorted: `phpunit` for `->phpunitCompatibility()`,
   `mockery` for `->mockeryCompatibility()`. A name this version does not know is read as not
   declared.
+- `names`: every declaration this version knows, declared or not, by name: the line that
+  declares it, and its map, each foreign class name ⇒ the Crucible class that answers it, sorted.
+  A reader names the class to import for a declared name and the line to add for an undeclared
+  one without running Crucible's code. The example shows one entry of each map.
 - No file means no run has written one yet, which is not the same as nothing declared: a
   reader says so instead of reading it as empty.
 

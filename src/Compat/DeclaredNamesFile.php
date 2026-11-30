@@ -19,6 +19,7 @@ use function file_get_contents;
 use function is_dir;
 use function is_file;
 use function json_encode;
+use function ksort;
 use function mkdir;
 use function sort;
 
@@ -50,7 +51,21 @@ final class DeclaredNamesFile
         $declared = array_map(static fn(ForeignNames $names): string => $names->value, ForeignNames::declaredIn($configuration));
         sort($declared);
 
-        $json = json_encode(['version' => self::VERSION, 'declared' => $declared], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
+        // Every declaration's map, declared or not: a reader names the
+        // Crucible class to import for a declared name, and the declaration
+        // to add for an undeclared one, without running Crucible's code.
+        $names = [];
+
+        foreach (ForeignNames::cases() as $foreign) {
+            $map = $foreign->aliases();
+            ksort($map);
+
+            $names[$foreign->value] = ['declaration' => $foreign->declaration(), 'aliases' => $map];
+        }
+
+        ksort($names);
+
+        $json = json_encode(['version' => self::VERSION, 'declared' => $declared, 'names' => $names], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
         $file = $directory . '/' . self::FILE;
 
         if (is_file($file) && file_get_contents($file) === $json) {

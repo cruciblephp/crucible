@@ -17,6 +17,7 @@ use LucianoPereira\Crucible\Coverage\CacheManifest;
 use LucianoPereira\Crucible\Framework\TestCase;
 use LucianoPereira\Crucible\Version;
 
+use function array_keys;
 use function dirname;
 use function fclose;
 use function file_get_contents;
@@ -93,10 +94,26 @@ final class CachePrepareTest extends TestCase
         [$exit, $stdout] = $this->crucible([]);
 
         self::assertSame(0, $exit, $stdout);
-        self::assertSame(
-            ['version' => 1, 'declared' => ['phpunit']],
-            json_decode((string) file_get_contents($this->project . '/.crucible.cache/declared-names.json'), true),
-        );
+
+        $file = json_decode((string) file_get_contents($this->project . '/.crucible.cache/declared-names.json'), true);
+
+        self::assertIsArray($file);
+        self::assertSame(1, $file['version'] ?? null);
+        self::assertSame(['phpunit'], $file['declared'] ?? null);
+
+        $names = $file['names'] ?? null;
+        self::assertIsArray($names);
+        self::assertSame(['mockery', 'phpunit'], array_keys($names));
+
+        $mockery = $names['mockery'];
+        self::assertIsArray($mockery);
+        self::assertSame('->mockeryCompatibility()', $mockery['declaration'] ?? null);
+
+        $phpunit = $names['phpunit'];
+        self::assertIsArray($phpunit);
+        $aliases = $phpunit['aliases'] ?? null;
+        self::assertIsArray($aliases);
+        self::assertSame(\LucianoPereira\Crucible\Framework\TestCase::class, $aliases[\PHPUnit\Framework\TestCase::class] ?? null);
         self::assertArrayHasKey('declared-names.json', CacheManifest::artifacts($this->project . '/.crucible.cache'));
     }
 
