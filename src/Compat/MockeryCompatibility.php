@@ -23,28 +23,28 @@ use LucianoPereira\Crucible\Double\Mockery\NoMatchingExpectationException;
 use function class_alias;
 use function class_exists;
 use function interface_exists;
+use function trait_exists;
 
 /**
- * The Mockery-name aliases, on the D-019 coexistence principle: they
- * install automatically exactly when the real mockery/mockery is
- * absent, and never mask an installed package. Scope per the
- * 2026-07-16 decision (spec/mockery-api.md): the Pest mocking chapter
- * — M2 core grammar + M3 matchers; the rest answers with named
+ * The Mockery-name aliases. They load only when the configuration declares
+ * ->mockeryCompatibility() (D-200), and never mask an installed package.
+ * Scope per the 2026-07-16 decision (spec/mockery-api.md): the Pest mocking
+ * chapter — M2 core grammar + M3 matchers; the rest answers with named
  * errors from the aliased classes themselves.
  */
 final class MockeryCompatibility
 {
     private static bool $loaded = false;
 
-    public static function shouldAutoEnable(): bool
-    {
-        return !self::mockeryIsInstalled();
-    }
-
     public static function mockeryIsInstalled(): bool
     {
         return class_exists(InstalledVersions::class)
             && InstalledVersions::isInstalled('mockery/mockery');
+    }
+
+    public static function isLoaded(): bool
+    {
+        return self::$loaded;
     }
 
     public static function load(): void
@@ -53,24 +53,42 @@ final class MockeryCompatibility
             return; // a real Mockery in the process is never masked
         }
 
-        class_alias(MockeryApi::class, 'Mockery');
-        class_alias(MockeryExpectation::class, 'Mockery\Expectation');
-        class_alias(MockeryException::class, 'Mockery\Exception');
-        class_alias(InvalidCountException::class, 'Mockery\Exception\InvalidCountException');
-        class_alias(NoMatchingExpectationException::class, 'Mockery\Exception\NoMatchingExpectationException');
-        class_alias(MockeryBadMethodCallException::class, 'Mockery\Exception\BadMethodCallException');
-        class_alias(MockeryException::class, 'Mockery\Exception\RuntimeException');
+        foreach (self::aliases() as $mockeryName => $crucibleClass) {
+            // A name something already declared is left alone: the two mock
+            // interfaces may exist without the Mockery class.
+            if (class_exists($mockeryName, false) || interface_exists($mockeryName, false) || trait_exists($mockeryName, false)) {
+                continue;
+            }
 
-        if (!interface_exists('Mockery\MockInterface', false)) {
-            class_alias(MockeryMock::class, 'Mockery\MockInterface');
-            class_alias(MockeryMock::class, 'Mockery\LegacyMockInterface');
+            class_alias($crucibleClass, $mockeryName);
         }
 
-        // The integration trait's name (D-066): suites use it so the
-        // host settles expectations as failures — Crucible's native
-        // settlement already does; the name just has to exist.
-        class_alias(MockeryPHPUnitIntegration::class, 'Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration');
-
         self::$loaded = true;
+    }
+
+    /**
+     * The one map of the Mockery names (D-200): Mockery name => the Crucible
+     * class the alias answers. load() installs it; a run that finds a class
+     * missing names the declaration from it.
+     *
+     * @return array<non-empty-string, class-string> Mockery name => Crucible class
+     */
+    public static function aliases(): array
+    {
+        return [
+            'Mockery'                                          => MockeryApi::class,
+            'Mockery\Expectation'                              => MockeryExpectation::class,
+            'Mockery\Exception'                                => MockeryException::class,
+            'Mockery\Exception\InvalidCountException'          => InvalidCountException::class,
+            'Mockery\Exception\NoMatchingExpectationException' => NoMatchingExpectationException::class,
+            'Mockery\Exception\BadMethodCallException'         => MockeryBadMethodCallException::class,
+            'Mockery\Exception\RuntimeException'               => MockeryException::class,
+            'Mockery\MockInterface'                            => MockeryMock::class,
+            'Mockery\LegacyMockInterface'                      => MockeryMock::class,
+            // The integration trait's name (D-066): suites use it so the
+            // host settles expectations as failures — Crucible's native
+            // settlement already does; the name just has to exist.
+            'Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration' => MockeryPHPUnitIntegration::class,
+        ];
     }
 }

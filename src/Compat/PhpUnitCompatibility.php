@@ -34,28 +34,18 @@ use function implode;
 use function sprintf;
 
 /**
- * The PHPUnit-namespace compatibility layer, with a coexistence
- * policy for projects that still have the real PHPUnit installed:
+ * The PHPUnit-namespace compatibility layer. The aliases load only when
+ * the configuration declares ->phpunitCompatibility() (D-200), for code
+ * the project cannot edit:
  *
- * - Drop-in mode (auto): phpunit/phpunit is NOT installed — aliases
- *   load automatically; nothing else claims the namespace.
- * - Migration mode (explicit): phpunit/phpunit IS installed — aliases
- *   stay off unless the configuration opts in, and enabling fails
+ * - phpunit/phpunit NOT installed: Crucible's classes answer every name.
+ * - phpunit/phpunit installed (migration mode, D-019): enabling fails
  *   fast if any real PHPUnit class is already loaded (a half-aliased
  *   process must never happen silently).
  */
 final class PhpUnitCompatibility
 {
     private static bool $loaded = false;
-
-    /**
-     * Deterministic default: alias automatically exactly when the
-     * real package is absent.
-     */
-    public static function shouldAutoEnable(): bool
-    {
-        return !self::phpUnitIsInstalled();
-    }
 
     public static function phpUnitIsInstalled(): bool
     {
@@ -68,9 +58,9 @@ final class PhpUnitCompatibility
      * onto Crucible's own classes this process — the correct guard
      * for real-PHPUnit-name translators deciding whether to run
      * themselves (phpUnitIsInstalled() alone conflates "installed" with
-     * "aliased", which are the same thing only in auto/drop-in mode;
-     * explicit opt-in aliases even with the real package installed,
-     * which phpUnitIsInstalled()-guarded translators double-handled —
+     * "aliased", and the two are independent: the declaration aliases
+     * even with the real package installed, which
+     * phpUnitIsInstalled()-guarded translators double-handled —
      * once via the alias, once by exact real name — crashing on the
      * type mismatch between what they expected and Crucible's own
      * attribute shape the alias actually resolves to).

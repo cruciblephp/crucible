@@ -10,6 +10,8 @@ declare(strict_types=1);
 
 namespace LucianoPereira\Crucible\Runner;
 
+use Error;
+use LucianoPereira\Crucible\Compat\UndeclaredName;
 use LucianoPereira\Crucible\Configuration\Configuration;
 use LucianoPereira\Crucible\Configuration\Source;
 use LucianoPereira\Crucible\Configuration\TestSuite;
@@ -18,6 +20,7 @@ use LucianoPereira\Crucible\Dialect\Pest\PestBuilder;
 use LucianoPereira\Crucible\Dialect\Pest\PestFileSniffer;
 use LucianoPereira\Crucible\Dialect\PhpUnit\ClassLocator;
 use LucianoPereira\Crucible\Dialect\PhpUnit\TestBuilder;
+use LucianoPereira\Crucible\Exceptions\ConfigurationException;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use LucianoPereira\Crucible\Framework\TestCase;
 use RecursiveDirectoryIterator;
@@ -372,8 +375,31 @@ final readonly class TestDiscoverer
 
     /**
      * @param non-empty-string $file
+     *
+     * @throws ConfigurationException when loading the file needs a foreign name the configuration did not declare
      */
     private function groupFrom(string $file, WorkingDirectory $workingDirectory): ?\LucianoPereira\Crucible\Test\TestGroup
+    {
+        try {
+            return $this->routed($file, $workingDirectory);
+        } catch (Error $error) {
+            $named = UndeclaredName::from($error, $file, $workingDirectory);
+
+            if (!$named instanceof ConfigurationException) {
+                throw $error;
+            }
+
+            // Reported, so the shutdown note about a load that ended the run must not follow it.
+            $this->loading(null);
+
+            throw $named;
+        }
+    }
+
+    /**
+     * @param non-empty-string $file
+     */
+    private function routed(string $file, WorkingDirectory $workingDirectory): ?\LucianoPereira\Crucible\Test\TestGroup
     {
         // The crucible dialect (G2b) is the pest vocabulary plus the
         // check()/table() extras — one builder serves both suffixes.

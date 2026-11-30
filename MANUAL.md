@@ -152,9 +152,18 @@ final class CalculatorTest extends TestCase
 }
 ```
 
-Attributes come from `LucianoPereira\Crucible\Attributes\*`, and with compatibility aliases
-enabled `PHPUnit\Framework\*` resolves too — which is what makes an existing suite run with
-`composer remove phpunit/phpunit` as the only change.
+Attributes come from `LucianoPereira\Crucible\Attributes\*`, and when `crucible.php` declares
+`->phpunitCompatibility()` `PHPUnit\Framework\*` resolves too — which is what makes an existing
+suite run with `composer remove phpunit/phpunit` and that one line. The names are never claimed
+without the declaration (D-200): a file that needs one stops discovery with the line to add.
+
+```
+Class "PHPUnit\Framework\TestCase" not found, loading tests/Feature/ExampleTest.php (at vendor/laravel/framework/src/Illuminate/Foundation/Testing/TestCase.php:12).
+Crucible answers that name only when crucible.php declares ->phpunitCompatibility().
+```
+
+`->mockeryCompatibility()` does the same for Mockery's names (D-060), for a suite that uses
+them without `mockery/mockery` installed.
 
 `#[Depends]` passes a return value along, and skips rather than fails when its dependency
 did not pass. An unmet dependency reports as **untested**, not as a defect — Crucible keeps
@@ -205,7 +214,7 @@ while it loads, and its helpers (`get()`, `actingAs()`, …) call `test()` with 
 reach the running test. Both now land on Crucible.
 
 Pest brings PHPUnit with it, so a Pest project also needs `->phpunitCompatibility()` in
-`crucible.php` to re-enable the PHPUnit-namespace aliases. With both in place Crucible runs a
+`crucible.php` to declare the PHPUnit-namespace aliases. With both in place Crucible runs a
 Pest suite while Pest is still installed — which is what `compat-check` needs, since comparing
 two engines requires both of them present.
 
@@ -758,9 +767,9 @@ includes:
 
 ### Other analysers: the aliased PHPUnit names
 
-Drop-in mode answers `PHPUnit\Framework\TestCase` and the rest of the incumbent's names through
-run-time `class_alias()` — invisible to a static analyser, because analysis runs no PHP. The
-package ships the declarations instead, one file, generated from the same alias map:
+`->phpunitCompatibility()` answers `PHPUnit\Framework\TestCase` and the rest of the incumbent's
+names through run-time `class_alias()` — invisible to a static analyser, because analysis runs
+no PHP. The package ships the declarations instead, one file, generated from the same alias map:
 
 ```toml
 # mago.toml

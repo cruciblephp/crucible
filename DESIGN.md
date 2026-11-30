@@ -7861,3 +7861,56 @@ said the fix belongs in.
 ✓ `EnvironmentPathImpactTest`: a declared `.env.testing` edit widens to the full suite; an
 undeclared `.env.testing` edit still selects nothing, so the engine does not know the
 convention.
+
+### D-200: a foreign name is claimed only when declared
+
+v2's first decision (proposal-v2.md, "Foreign names only when declared"). D-019 turned the
+PHPUnit aliases on by itself whenever `phpunit/phpunit` was absent, and D-060 did the same for
+the Mockery names. That is the inference D-199 refuses: the engine decided from the installed
+packages what the project meant. It was also unbounded: a project's own tests could keep
+naming `PHPUnit\` and never learn they ran on Crucible.
+
+Removing the aliases outright is not the answer either. A framework's base classes name
+PHPUnit's, and the project cannot edit them. Measured on `laravel/framework` 13.44.1, every
+`PHPUnit\` name under `Illuminate/Testing` and `Illuminate/Foundation/Testing`: six are reached
+always (`Framework\TestCase`, `Assert`, `ExpectationFailedException`, `Exception`,
+`Constraint\Constraint`, `Constraint\LogicalNot`), `Metadata\Annotation\Parser\Registry` only
+behind `class_exists()`, and the rest only for `artisan test --parallel` on the real runner.
+
+- **Declared, never inferred.** The PHPUnit aliases load only under `->phpunitCompatibility()`,
+  the Mockery ones only under the new `->mockeryCompatibility()`. The `null` default is gone;
+  both options are plain booleans, off. `migrate-config` always writes
+  `->phpunitCompatibility()`: a suite migrated from `phpunit.xml` extends PHPUnit's TestCase by
+  definition (D-156 wrote it only with the real package installed).
+- **Set up in the process, never in vendor.** Unchanged: `class_alias()` in `ProcessSetup`
+  before the bootstrap. D-019's refusal with real PHPUnit classes already loaded stays.
+- **Eager.** The declared map loads at once. ✓ Measured on PHP 8.5.12: a `catch` clause and
+  `instanceof` naming an undeclared class neither autoload nor match, so an alias installed on
+  demand would miss `TestResponseAssert`'s `catch (ExpectationFailedException $e)`; an alias
+  made before the throw is matched.
+- **Undeclared, a miss is named.** ✓ Measured before this change with `->phpunitCompatibility(false)`,
+  which is what undeclared now means: a PHPUnit-style test file and a Pest file whose `uses()`
+  base class extends PHPUnit's TestCase both ended the run as an uncaught fatal with a stack
+  trace (exit 255), and the Pest one without discovery's "The run ended while loading" note.
+  `UndeclaredName` now turns a `Class|Interface|Trait "X" not found` error raised while
+  discovery loads a file, when `X` is in a map whose declaration is off, into a configuration
+  error: the message PHP gave, the file being loaded, where the name was asked for, and the
+  line to add. Discovery reports it and exits 2 ("could not proceed"). The hint rides on the
+  error PHP already threw; nothing throws from an autoloader, because `class_exists()` runs
+  the autoloaders (✓ measured) and vendor code probes with it.
+- **One map each.** `PhpUnitCompatibility::aliases()` and the new `MockeryCompatibility::aliases()`
+  are the one home of their names: the aliases, the named error and `stubs/phpunit.php`
+  (D-177) all read them. `shouldAutoEnable()` is gone from both.
+
+Not in this entry, each its own step of the same proposal: the run header naming the
+declaration, `crucible doctor` refusing a foreign name in the project's own files,
+`crucible migrate-names`, and the pest dialect's functions moving out of the global
+namespace. `phpstan/bootstrap.php` keeps D-049's loadability rule, because PHPStan does not
+read `crucible.php`.
+
+✓ `DeclaredNamesTest` runs the real binary on a temporary project with neither package
+installed: a PHPUnit-style test, a framework-shaped base class reached through `uses()`, and
+a class implementing `Mockery\MockInterface` each exit 2 with their declaration named, and no
+shutdown note follows; declared, the same suite passes; an unrelated missing class is left to
+PHP. Against the source before this change the three undeclared cases fail (the automatic
+aliases ran them, exit 0). `XmlMigratorTest` pins the declaration in every migrated file.

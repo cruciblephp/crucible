@@ -84,7 +84,8 @@ final class Builder
     private bool $stopOnNotice              = false;
     private bool $stopOnWarning             = false;
     private bool $testdox                   = false;
-    private ?bool $phpunitCompatibility     = null;
+    private bool $phpunitCompatibility      = false;
+    private bool $mockeryCompatibility      = false;
     /** @var list<Quirk> */
     private array $quirks                           = [];
     private bool $backupGlobals                     = false;
@@ -685,15 +686,27 @@ final class Builder
     }
 
     /**
-     * PHPUnit-namespace compatibility aliases (Crucible-native option).
-     * Default (null) is the coexistence policy: aliases load
-     * automatically when phpunit/phpunit is not installed, and stay
-     * off when it is. true forces migration mode (fails fast if
-     * PHPUnit classes are already loaded); false disables aliasing.
+     * PHPUnit's names, answered by Crucible's classes, for code the project
+     * cannot edit: a framework whose base class names PHPUnit's TestCase
+     * (D-200). Off unless declared. With phpunit/phpunit installed this is
+     * migration mode (D-019, D-196), which fails fast if PHPUnit classes are
+     * already loaded.
      */
-    public function phpunitCompatibility(?bool $enabled = true): self
+    public function phpunitCompatibility(bool $enabled = true): self
     {
         $this->phpunitCompatibility = $enabled;
+
+        return $this;
+    }
+
+    /**
+     * Mockery's names, answered by Crucible's Mockery surface (D-060), for
+     * code the project cannot edit. Off unless declared (D-200); a real
+     * mockery/mockery in the process is never masked.
+     */
+    public function mockeryCompatibility(bool $enabled = true): self
+    {
+        $this->mockeryCompatibility = $enabled;
 
         return $this;
     }
@@ -1060,6 +1073,7 @@ final class Builder
             stopOnWarning: $this->stopOnWarning,
             testdox: $this->testdox,
             phpunitCompatibility: $this->phpunitCompatibility,
+            mockeryCompatibility: $this->mockeryCompatibility,
             quirks: $this->quirks,
             backupGlobals: $this->backupGlobals,
             backupStaticProperties: $this->backupStaticProperties,

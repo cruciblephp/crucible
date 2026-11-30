@@ -12,6 +12,7 @@ namespace LucianoPereira\Crucible\Tests\Double;
 
 use DateTimeImmutable;
 use LucianoPereira\Crucible\Attributes\CoversClass;
+use LucianoPereira\Crucible\Compat\MockeryCompatibility;
 use LucianoPereira\Crucible\Double\DoubleCreationException;
 use LucianoPereira\Crucible\Double\Mockery\InvalidCountException;
 use LucianoPereira\Crucible\Double\Mockery\MockeryApi;
@@ -287,10 +288,12 @@ final class MockerySurfaceTest extends TestCase
         }
     }
 
-    public function testTheGlobalAliasesAreInstalled(): void
+    public function testTheDeclaredAliasesAnswerMockerysNames(): void
     {
-        // The suite runs through the Application, so the D-019-style
-        // auto-aliases are on (mockery/mockery is not installed here).
+        // What ->mockeryCompatibility() loads (D-200). mockery/mockery is not
+        // installed here, and this suite declares nothing, so the test does.
+        MockeryCompatibility::load();
+
         $m = Mockery::mock(PaymentClient::class);
 
         $this->assertInstanceOf(\Mockery\MockInterface::class, $m);

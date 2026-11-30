@@ -49,43 +49,34 @@ final class ProcessSetup
     private static array $replaced = [];
 
     /**
-     * The coexistence policy (DESIGN.md D-019): aliases load automatically
-     * only when the real PHPUnit is absent; with PHPUnit installed they
-     * require an explicit opt-in, which fails fast if PHPUnit classes are
-     * already loaded. Runs before the bootstrap so the aliases win the
-     * namespace. Returns the user-facing note instead of printing it -
-     * worker processes must keep their protocol channel separate from
-     * user output.
+     * A foreign name is claimed only when the configuration declares it
+     * (D-200): the PHPUnit aliases under ->phpunitCompatibility(), the
+     * Mockery ones under ->mockeryCompatibility(). Enabling the PHPUnit
+     * ones with the real package installed is migration mode (D-019), which
+     * fails fast if PHPUnit classes are already loaded. Runs before the
+     * bootstrap so the aliases win the namespace. Returns the user-facing
+     * note instead of printing it - worker processes must keep their
+     * protocol channel separate from user output.
      */
     public static function compatibility(Configuration $configuration): ?string
     {
-        // The Mockery-name aliases follow the same coexistence
-        // principle independently: on exactly when the real package
-        // is absent (D-060).
-        if (MockeryCompatibility::shouldAutoEnable()) {
+        if ($configuration->mockeryCompatibility) {
             MockeryCompatibility::load();
         }
 
-        if ($configuration->phpunitCompatibility === true) {
+        if ($configuration->phpunitCompatibility) {
             PhpUnitCompatibility::load();
 
             return null;
         }
 
-        if ($configuration->phpunitCompatibility === false) {
+        if (!PhpUnitCompatibility::phpUnitIsInstalled()) {
             return null;
         }
 
-        // Auto policy: drop-in when the real PHPUnit is absent.
-        if (PhpUnitCompatibility::shouldAutoEnable()) {
-            PhpUnitCompatibility::load();
-
-            return null;
-        }
-
-        return 'Note: phpunit/phpunit is installed, so PHPUnit-namespace compatibility aliases are'
+        return 'Note: phpunit/phpunit is installed, and PHPUnit-namespace compatibility aliases are'
             . PHP_EOL
-            . 'disabled. Tests must extend Crucible\'s TestCase, or opt in with ->phpunitCompatibility().';
+            . 'not declared. Tests must extend Crucible\'s TestCase, or declare ->phpunitCompatibility().';
     }
 
     /**

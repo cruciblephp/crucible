@@ -11,11 +11,11 @@ declare(strict_types=1);
 namespace LucianoPereira\Crucible\Tests\Extension;
 
 use LucianoPereira\Crucible\Assert\AssertionFailedError;
+use LucianoPereira\Crucible\Attributes\CoversClass;
 use LucianoPereira\Crucible\Exceptions\ConfigurationException;
 use LucianoPereira\Crucible\Extension\Duplication\AssertNoDuplication;
 use LucianoPereira\Crucible\Extension\Duplication\DuplicationConstraint;
 use LucianoPereira\Crucible\Framework\TestCase;
-use PHPUnit\Framework\Attributes\CoversClass;
 
 use function class_exists;
 use function dirname;

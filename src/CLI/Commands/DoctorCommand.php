@@ -95,7 +95,7 @@ final readonly class DoctorCommand
         if ($installed('phpunit/phpunit')) {
             $line('note', $framework
                 ? 'phpunit/phpunit is installed because Laravel/testbench requires it: keep it and use ->phpunitCompatibility() in migration mode.'
-                : 'phpunit/phpunit is installed: Crucible is in migration mode. Keep it with ->phpunitCompatibility(), or remove it for drop-in aliases.');
+                : 'phpunit/phpunit is installed: with ->phpunitCompatibility() Crucible is in migration mode; without it, tests extend Crucible\'s TestCase.');
         }
 
         if ($installed('orchestra/testbench')) {

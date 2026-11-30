@@ -1019,7 +1019,7 @@ final class RunTestsCommand
 
             CliOutput::line($incumbent === 0
                 ? 'No tests found.'
-                : sprintf('No tests found: %d test class%s extend%s PHPUnit\\Framework\\TestCase, which runs only with ->phpunitCompatibility() while phpunit/phpunit is installed.', $incumbent, $incumbent === 1 ? '' : 'es', $incumbent === 1 ? 's' : ''));
+                : sprintf('No tests found: %d test class%s extend%s PHPUnit\\Framework\\TestCase, which runs only with ->phpunitCompatibility().', $incumbent, $incumbent === 1 ? '' : 'es', $incumbent === 1 ? 's' : ''));
 
             // Failing on an empty suite is the default, here as in the
             // spec; --do-not-fail-on-empty-test-suite is what a repository

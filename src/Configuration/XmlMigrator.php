@@ -67,10 +67,10 @@ final readonly class XmlMigrator
      * @throws ConfigurationException when the document is not parseable XML
      */
     /**
-     * @param bool $phpunitInstalled phpunit/phpunit is installed: the migrated tests extend
-     *                               its TestCase, which runs only with ->phpunitCompatibility() (D-156)
+     * The migrated tests extend PHPUnit's TestCase, which Crucible answers only under
+     * ->phpunitCompatibility() (D-200), so the declaration is always written.
      */
-    public function migrate(string $xml, bool $phpunitInstalled = false): MigrationResult
+    public function migrate(string $xml): MigrationResult
     {
         libxml_use_internal_errors(true);
 
@@ -89,9 +89,7 @@ final readonly class XmlMigrator
         $this->source($document, $calls, $notes);
         $this->php($document, $calls, $notes);
 
-        if ($phpunitInstalled) {
-            $calls[] = '->phpunitCompatibility()';
-        }
+        $calls[] = '->phpunitCompatibility()';
 
         foreach ($document->children() as $child) {
             $name = $child->getName();

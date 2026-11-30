@@ -129,11 +129,10 @@ final class XmlMigratorTest extends TestCase
         $this->assertStringContainsString('Not migrated', $result->code);
     }
 
-    /** With phpunit/phpunit installed the migrated tests extend its TestCase, so they need the aliases (D-156). */
-    public function testAnInstalledPhpunitTurnsCompatibilityOn(): void
+    /** The migrated tests extend PHPUnit's TestCase, which Crucible answers only when declared (D-200). */
+    public function testTheMigratedConfigurationDeclaresTheAliases(): void
     {
-        $this->assertStringNotContainsString('->phpunitCompatibility()', (new XmlMigrator())->migrate('<phpunit/>')->code);
-        $this->assertStringContainsString('->phpunitCompatibility()', (new XmlMigrator())->migrate('<phpunit/>', phpunitInstalled: true)->code);
+        $this->assertStringContainsString('->phpunitCompatibility()', (new XmlMigrator())->migrate('<phpunit/>')->code);
     }
 
     public function testDefaultsAreNotRestatedInTheGeneratedCode(): void
