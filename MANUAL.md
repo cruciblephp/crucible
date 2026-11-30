@@ -194,30 +194,25 @@ describe('expectations', function (): void {
 Hooks are `beforeEach` / `afterEach` / `beforeAll` / `afterAll`, and a `Pest.php` beside or
 above a file applies to everything beneath it.
 
-Crucible **refuses to run** when the real Pest is installed, rather than fighting it for the
-same functions — and the refusal is not a preference. Pest ships `test()`, `it()` and `expect()`
-through Composer's `files` autoload, so they exist before any Crucible code runs, and PHP has no
-`function_alias()`: redeclaring one is an uncatchable fatal. Two sets of these globals cannot
-share a process, however either engine is configured.
+Crucible runs beside an installed Pest. Pest ships `test()`, `it()` and `expect()` through
+Composer's `files` autoload, so they would exist before any Crucible code runs, and PHP has no
+`function_alias()`: redeclaring one is an uncatchable fatal. So they are never loaded. Before it
+requires the autoloader, `vendor/bin/crucible` marks the `files` entries of Pest and its plugins
+as already loaded in Composer's own guard (D-203): Pest's globals are never defined, and every
+one of its classes stays autoloadable. Workers, `php artisan test` and `compat-check` start
+through the same script, so nothing else is needed.
 
-They can, however, simply not be loaded. Composer skips any `files` entry whose hash is already
-marked, so Crucible ships a prelude that marks Pest's two function files and nothing else —
-its globals are never defined, every one of its classes stays autoloadable:
-
-```
-php -d auto_prepend_file=vendor/cruciblephp/crucible/src/Dialect/Pest/vocabulary-prelude.php \
-    vendor/bin/crucible
-```
-
-The prelude also defines Crucible's own `test()`, `expect()` and friends before Composer loads
-any package. That matters for plugins: `pestphp/pest-plugin-laravel` calls `expect()->extend()`
+The plugins' files load later, once the dialect has declared Crucible's own `test()`,
+`expect()` and friends. That matters: `pestphp/pest-plugin-laravel` calls `expect()->extend()`
 while it loads, and its helpers (`get()`, `actingAs()`, …) call `test()` with no arguments to
-reach the running test. Both now land on Crucible.
+reach the running test. Both land on Crucible.
 
 Pest brings PHPUnit with it, so a Pest project also needs `->phpunitCompatibility()` in
-`crucible.php` to declare the PHPUnit-namespace aliases. With both in place Crucible runs a
-Pest suite while Pest is still installed — which is what `compat-check` needs, since comparing
-two engines requires both of them present.
+`crucible.php` to declare the PHPUnit-namespace aliases. With it, Crucible runs a Pest suite
+while Pest is still installed — which is what `compat-check` needs, since comparing two engines
+requires both of them present. A process not started through `vendor/bin/crucible` can still
+hold Pest back with the older prelude, `php -d
+auto_prepend_file=vendor/cruciblephp/crucible/src/Dialect/Pest/vocabulary-prelude.php`.
 
 ### The inline dialect
 
