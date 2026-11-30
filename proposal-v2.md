@@ -1,7 +1,10 @@
 # Crucible v2 — proposal
 
 **Status:** proposal, not a decision. No v2 code lands until a `D-xxx` records the
-contract. This document is input for that decision; it is not a roadmap.
+contract. This document is input for that decision; it is not a roadmap. This revision
+replaces "Own namespace only" with "Foreign names only when declared", limits 2.0 to that
+break and the core's interfaces, and closes the defects a review of the first draft found
+in stamps, the cache and the gate.
 
 ## The idea
 
@@ -34,37 +37,99 @@ v2 adds what was not there when that design was written:
 v1 is in maintenance and takes fixes only (README). v2 is the next package line, and it
 is a major because of one deliberate break, below.
 
-## Own namespace only
+**2.0 is the break and what the core exposes, nothing else.** It ships "Foreign names only
+when declared" and the three core interfaces under "Editors" (a location on every test, a
+JSON listing, running a test by location). Each other piece is its own `D-xxx`, with its
+own gate, landing on 2.x as an addition: Markdown tests, markers and stamps first, then
+orchestration, then the result cache, then redundant tests. The editor clients are separate
+packages with their own versions, clients of the event stream, not of the engine. One gate
+of ten checks for eight features would hold the break behind the slowest of them.
+
+## Foreign names only when declared
 
 v1's drop-in mode stands in for PHPUnit and Mockery: it aliases their class names
-(`src/Compat/PhpUnitCompatibility.php`, `MockeryCompatibility.php`) and declares
-stand-ins for their classes (`src/Compat/Stubs/`) when the real package is absent (D-019).
+(`src/Compat/PhpUnitCompatibility.php`, `MockeryCompatibility.php`) whenever the real
+package is absent (D-019, D-060), and declares the pest dialect's functions (`test()`,
+`it()`, `expect()`, `uses()`, `pest()` …) in the global namespace
+(`src/Dialect/Pest/functions.php`). The Pest plugin proxies claim `Pest\Laravel\`,
+`Pest\Livewire\` and `Spatie\Snapshots\` (`src/Bridge/Pest*/functions.php`, D-093, D-094).
 That was the proof that one engine runs real suites unchanged: Monolog, phpcpd, a Laravel
-app. It is not the direction.
+app. What is wrong with it is not where the swap happens: the aliases are `class_alias()`
+calls made in the test process before the bootstrap (`ProcessSetup::compatibility()`),
+and nothing is written to `vendor/`. What is wrong is that the claim is **inferred** (from
+which packages are installed) and **unbounded** (a project's own tests may keep naming
+`PHPUnit\` and never learn they run on Crucible).
 
-**v2 rule: Crucible defines only its own namespace.**
+Removing the aliases outright leaves no engine path for a framework whose own base classes
+name PHPUnit. Laravel's testing code, measured on `laravel/framework` 13.44.1 by every
+`PHPUnit\` name under `Illuminate/Testing` and `Illuminate/Foundation/Testing`, reaches:
 
-- No `class_alias` into `PHPUnit\`, `Pest\` or `Mockery\`, and no stand-in classes.
-- No global functions standing in for Pest's (`test()`, `it()`, `expect()`): the pest
-  dialect's functions live in Crucible's namespace too.
-- Nothing written to, or claimed at, a vendor path; no Composer `replace` or `provide`.
-- When a suite needs a real package, the real package runs, openly.
+| Names | When |
+|---|---|
+| `Framework\TestCase`, `Framework\Assert`, `Framework\ExpectationFailedException`, `Framework\Exception`, `Framework\Constraint\Constraint`, `Framework\Constraint\LogicalNot` | always: `Foundation\Testing\TestCase` extends `TestCase`, `Testing\Assert` extends `Assert`, `TestResponseAssert` catches `ExpectationFailedException` |
+| `Metadata\Annotation\Parser\Registry` | behind `class_exists()` |
+| `RunnerInterface`, `Options`, `WrapperRunner`, `Event\Facade`, `TextUI\Configuration\PhpHandler` | only for `artisan test --parallel` on the real runner |
 
-A PHPUnit- or Pest-style suite then has two honest paths:
+The project cannot edit those files, and the import rewrite below cannot reach them. An
+import rewrite fixes the project's own code; vendor code needs the names to exist.
 
-- **Stay on the real runner.** The suite is orchestrated (below). Its tests do not change.
-- **Move to the engine.** The phpunit and pest dialects keep their way of writing a test,
-  but the test imports Crucible's own names, such as
-  `use LucianoPereira\Crucible\PhpUnit\TestCase;` or
-  `use function LucianoPereira\Crucible\Pest\{test, expect};`. That is one import per
-  file, a mechanical rewrite a migration command can do, in the way
-  `crucible compat-check --auto-fix` already rewrites known coupling patterns. The
-  dialect stays the same test written PHPUnit's or Pest's way; it no longer carries
-  their names.
+**v2 rule: Crucible claims a foreign name only when the configuration declares it, and
+only for code the project cannot edit.**
 
-Mockery is a library, not a runner. It works unchanged in an orchestrated suite; on the
-engine, Crucible calls Mockery's public teardown from its own lifecycle hook instead of
-aliasing its classes.
+- **Declared, never inferred** (D-199's rule). The aliases load only under
+  `->phpunitCompatibility()`; the Mockery names only under a new `->mockeryCompatibility()`
+  of the same shape. The automatic default (`null`: on when the package is absent) is
+  removed. `crucible migrate-config` writes the line, as it does today for D-196.
+- **Set up in the process, never in vendor.** Unchanged from v1: `class_alias()` in
+  `ProcessSetup` before the bootstrap. Nothing written to, or claimed at, a vendor path; no
+  Composer `replace` or `provide`. D-019's refusal stays: with the real package's classes
+  already loaded, enabling fails before aliasing anything.
+- **Eager, not lazy.** All of the declared map loads at once. An alias installed on demand
+  by an autoloader would miss `catch (ExpectationFailedException $e)` and `instanceof`,
+  which never autoload, and `TestResponseAssert` relies on the catch.
+- **Undeclared, a miss is named.** Without the declaration, a load error that names a
+  mapped class (`Class "PHPUnit\Framework\TestCase" not found`, thrown as an `Error` when a
+  file extends it) is reported with the line to add, `->phpunitCompatibility()`. The hint
+  rides on the error; nothing throws from an autoloader, because vendor code probes with
+  `class_exists()`, which runs the autoloaders and must keep answering false.
+- **Said.** The run header names the declaration (`PHPUnit names: aliased
+  (->phpunitCompatibility)`), so a reader of the output knows the names are Crucible's.
+- **Not for the project's own code.** A project file that names a declared foreign name
+  (`use PHPUnit\Framework\TestCase;`, `Mockery::mock()`) is a `crucible doctor` problem
+  (exit 1, D-186), with the file and line; the run prints a one-line note with the count.
+- **One map.** `PhpUnitCompatibility::aliases()` stays the one home of the names: the
+  run-time aliases, `stubs/phpunit.php` (D-177) and the rewrite all read it.
+
+The project's own code uses Crucible's names:
+
+- **PHPUnit dialect:** each `PHPUnit\…` import becomes the class the alias map answers,
+  `use LucianoPereira\Crucible\Framework\TestCase;` for `PHPUnit\Framework\TestCase`.
+  There is no second table.
+- **Pest dialect:** the functions move from the global namespace into Crucible's,
+  `use function LucianoPereira\Crucible\Pest\{it, expect, uses};`, in test files, in
+  `Pest.php` and in helpers that call them. The plugin proxies move the same way
+  (`LucianoPereira\Crucible\Pest\Laravel\get()`). With no global function claimed, real
+  Pest can be installed beside the engine (for an orchestrated suite) without
+  `vocabulary-prelude.php` (D-111).
+- **The rewrite is a command,** `crucible migrate-names`: token-based like
+  `SourceRewriter` (D-092), with `--revert` from a `FixManifest`, and a dry run that prints
+  each file and line it would change.
+
+A suite then has three honest paths:
+
+- **The engine, own names only.** A plain project: no declaration.
+- **The engine, with declared names.** A framework whose vendor code names PHPUnit, such
+  as Laravel: `->phpunitCompatibility()`, the project's own files rewritten. With real
+  PHPUnit installed this is D-196's migration mode, unchanged; without it, the aliases
+  answer every name.
+- **The real runner.** The suite is orchestrated (below, a 2.x decision). Its tests do not
+  change.
+
+Mockery is a library, not a runner. Installed, it works unchanged on the engine and in an
+orchestrated suite. Absent and undeclared, `class_exists('Mockery')` is false and
+Laravel's teardown skips it (`InteractsWithTestCaseLifecycle`); declared,
+`->mockeryCompatibility()` serves its names to vendor code that needs them. The project's
+own doubles use Crucible's names.
 
 1.x keeps drop-in mode, with fixes only.
 
@@ -97,7 +162,7 @@ D-014 declined test methods inside production classes, because PHP has no dead-c
 elimination. v2 keeps that decision: markers give code a link to its tests without
 shipping test code.
 
-v1's drop-in mode does not carry over: see "Own namespace only".
+v1's automatic drop-in mode does not carry over: see "Foreign names only when declared".
 
 ## The pieces
 
@@ -124,6 +189,12 @@ What a person writes, in `docs/handlers.md`:
 its activation level:
 
 ```php test=fingers-crossed
+use Hallmark\Formatter\LineFormatter;
+use Hallmark\Handler\FingersCrossedHandler;
+use Hallmark\Handler\StreamHandler;
+use Hallmark\Level;
+use Hallmark\Logger;
+
 $stream = new StreamHandler('php://stdout');
 $stream->setFormatter(new LineFormatter("%level_name%: %message%\n"));
 $log = new Logger('app', [new FingersCrossedHandler($stream, activationLevel: Level::Error)]);
@@ -143,7 +214,8 @@ The rules, taken from what Hallmark already proves:
 - **A fenced code block is a test.** It runs through the runner for its language (below).
   No test vocabulary appears in the docs: a reader can copy the sample as it is.
 - **Each sample stands alone.** There is no shared setup between samples, as in
-  Hallmark: a sample a reader copies must work on its own.
+  Hallmark: a sample a reader copies must work on its own. It carries its own `use`
+  lines, as Hallmark's README samples do; the runner injects no imports.
 - **The `text` block under it is the assertion.** The sample's output must match it.
   It is written by a person and never generated, so it is a real claim, not a snapshot.
 - **Without a `text` block, the claim is that it runs.** No error and nothing on stderr,
@@ -153,7 +225,7 @@ The rules, taken from what Hallmark already proves:
   between runs.
 - **`<!-- not run: reason -->` skips a block** that is not a program (a signature, a
   config excerpt). The reason is required.
-- **Ids.** A block is `docs/handlers.md::line 12` by its line, in the same
+- **Ids.** A block is `docs/handlers.md::L12` by its line, in the same
   `path::name` shape as every other test id (D-010). A named block,
   ` ```php test=fingers-crossed `, is `docs/handlers.md::fingers-crossed` and keeps its
   id when lines move. Only a named block can be the target of a marker or have its own
@@ -177,8 +249,14 @@ one engine with many frontends:
   project's own Vitest setup, so its imports, aliases, `.vue` transforms and Vite config
   work as they do in the app. Its result lands on the same event stream, tally and stamp
   as the PHP samples.
+- **A JavaScript sample's output is defined before it is matched.** Vitest's JSON report
+  carries outcomes, not what a test printed, so matching a `text` block needs the sample's
+  `console` output collected; the decision names how. A `vue` block has no output until
+  the decision says what it is (the rendered HTML, say); until then `vue` is not a
+  runnable fence, and gate 5 waits for it.
 - **Markers cross languages.** A docblock in a `.ts` file can name a PHP sample, and a PHP
-  docblock can name a Vue one.
+  docblock can name a Vue one. Source discovery reads only `->source()` PHP files today,
+  so the decision names the JavaScript files scanned for markers.
 - **Never a silent pass.** A block whose runner is configured but cannot start (Vitest not
   installed, say) is an errored test, never a skip (D-079, D-183). A block in a language
   with no runner is prose, and the stamp counts it on its own (`3 not runnable`), so it
@@ -202,9 +280,13 @@ line-based, streamable and already what IDEs consume, so it is the stable contra
 Vitest's JSON is; reading it keeps "No XML". Its location hints carry the test's file, so
 an orchestrated test gets a normal `path::name` id and a marker can name it.
 
-- **Laravel bound to PHPUnit.** The framework's `TestCase` extends the real PHPUnit one,
-  so that suite is orchestrated. Crucible integrates through what it owns, its bootstrap,
+- **Laravel chooses.** The framework's `TestCase` names PHPUnit's. On the engine it runs
+  through declared names ("Foreign names only when declared"); orchestrated, it runs on
+  the real binary. Either way Crucible integrates through what it owns, its bootstrap,
   its configuration and `php artisan test` (D-029), never by changing vendor code.
+- **Selected files reach the binary as arguments.** How many paths the real CLI accepts,
+  and what it does past that, is measured before the decision, and gate 6 runs a selection
+  through it.
 - **What an orchestrated suite gets:** results, the tally, file-level impact selection
   (Crucible passes the selected files), markers and stamps.
 - **What it does not get:** the engine's own features, such as global-state isolation,
@@ -265,7 +347,10 @@ return Crucible::configure()
 
 - `->docs()` names the pages that are discovered as Markdown tests and stamped.
 - `->bind(page, source)` declares the code a page documents. Both sides must exist.
-- A page without a binding is bound to everything under `->source()`.
+- **Every page has a binding.** A page under `->docs()` with none is a hard error, as a
+  page without a stamp is. Binding an unbound page to all of `->source()` would infer what
+  D-199 says is declared, and every commit that touches the source would change every
+  such page's fingerprint, so `--docs --check` would fail until someone restamped.
 - **A binding is per file.** A directory is allowed because it is a set of files; a
   class or a method is not. File level is the granularity D-036/D-041 chose, and the
   fingerprint is defined over file contents, so a method binding would need hashing
@@ -286,8 +371,6 @@ changes.
   less.
 - **JavaScript samples narrow the Vitest way.** A changed `.vue` file selects through
   `vitest related` (D-080), and the page's binding adds its edge as for PHP.
-- **An unbound page is bound to all of `->source()`,** so any source change selects
-  it. That over-selects; it never false-greens.
 - **`--docs --check` checks every page's fingerprint** whatever `--changed` selected,
   so a page selection skipped still cannot go stale on `main`.
 
@@ -336,6 +419,14 @@ page's results depend on, shown as 12 hex characters:
   lockfile and the Vite and Vitest workspace files (D-192).
 
 It is computed from files, not from git, so anyone can recompute it from a checkout.
+`composer.lock` is in it, so a dependency update restamps every page in the same commit:
+a new dependency version can change what a sample prints, and the stamp says it was
+checked.
+
+The Crucible and PHP versions in the stamp are those of the run that last **changed** the
+page. They are not in the fingerprint, and a run on another version that sees the same
+outcomes and fingerprint writes nothing, so two developers on 8.3 and 8.4 do not rewrite
+each other's stamps.
 
 ### The changelog
 
@@ -351,11 +442,12 @@ Retention is set once, in `crucible.php`:
 | Rule | Keeps |
 |---|---|
 | `Keep::runs(n)` | the newest `n` change lines |
-| `Keep::since('90 days')` | lines younger than 90 days |
 | `Keep::sinceRelease()` | lines since the newest release line, and that line |
 | `->atLeast(n)` / `->atMost(n)` | a floor or a ceiling on any rule |
 
-Pruning only removes lines, and only when the page is written.
+Pruning only removes lines, and only when the page is written. No rule reads the clock:
+an age rule (`90 days`) would prune on a rerun months later with nothing changed, and a
+rerun must be a no-op.
 
 ### Writing and verifying
 
@@ -372,8 +464,14 @@ Pruning only removes lines, and only when the page is written.
   the page is wrong there.
 - **A failing test is written too.** Its marker shows the failure, the changelog records
   `passed → failed`, and the run exits non-zero. A page never hides a red result.
-- **A rerun is a no-op.** The same sources, outcomes and runtime write a byte-identical
-  page, as sigilmd does.
+- **A rerun is a no-op.** The same sources and outcomes write a byte-identical page, on
+  any runtime, as sigilmd does.
+- **A merge conflict is resolved by the rerun.** Two branches that both change a page's
+  sources both restamp it, and their marker bodies conflict. The marker bodies are
+  Crucible's, so no hand merge is right: take either side and run `crucible --docs` on the
+  merge. The changelog keeps the side taken; full history belongs to git ("Not a history
+  store"). With several agents or windows on one repository this happens daily, so the
+  manual says it where it explains `--docs`.
 
 ### The promise
 
@@ -413,7 +511,18 @@ not reach.
   observed coverage edges (D-041);
 - the environment, the same set the pages use (`crucible.php`, the bootstrap,
   `composer.lock`, `->environmentFile()`, and the JavaScript lockfile and workspace files
-  for Vitest).
+  for Vitest);
+- every file an `->impactRule()` routes to one of the test's groups (MANUAL §8). A rule
+  exists because the dependency graph cannot see those files: a browser test reads
+  `resources/` through the build, so an edited stylesheet must change its fingerprint, or
+  its last pass is reused over a broken screen.
+
+**What the fingerprint cannot see is named before the cache ships.** Static and coverage
+edges see PHP files a test loads or executes. A test also reads what they miss: a fixture
+or JSON file opened by path, a Blade source (coverage sees the compiled view), a
+translation file, the clock, a database server, a process it starts. The decision lists
+each kind and says how it is seen, or which tests it makes uncacheable; gate 7 proves the
+list on a false green.
 
 When the fingerprint matches the test's last **pass**, the test is not run and the pass is
 reused. No git ref is needed: it works on any run, the way build systems cache test
@@ -463,9 +572,10 @@ approves every removal. Fewer, denser tests also make the cache sharper.
 
 ## Editors
 
-v2 ships a **VS Code extension** and **Vim/Neovim integration**. Both read the event stream
-(D-009, `--log-events-json`), the versioned contract that already exists, so each is a
-thin client with no test logic of its own.
+A **VS Code extension** and **Vim/Neovim integration** follow 2.0 as separate packages with
+their own versions. Both read the event stream (D-009, `--log-events-json`), the versioned
+contract that already exists, so each is a thin client with no test logic of its own, and
+neither holds the engine's release.
 
 - **VS Code:** an extension on the Testing API: the test explorer, run and debug from the
   gutter, reused results shown apart from fresh ones, a marker in a docblock shown as a
@@ -474,12 +584,16 @@ thin client with no test logic of its own.
   (`file:line: message`).
 - **Neovim:** a `neotest` adapter that reads the same stream.
 
-What the core adds so that both work:
+What the core adds so that both work, in 2.0:
 
-- `--list-tests` as JSON (today it lists lines or XML);
-- a `file:line` location on every test in every dialect, including Markdown samples and
-  orchestrated tests, whose TeamCity location hints carry it;
-- running a test by `file:line` and by marker.
+- `--list-tests-json`, beside `--list-tests-xml`. `--list-tests` keeps printing one test
+  per line: its output is read by people and scripts, and D-135's snapshots hold it.
+- a `file:line` location on every test in every dialect, in the listing and as an added
+  field on `test:start`. It is location, not identity: the id stays D-010's
+  `path::name`, so an edit that moves a test moves no shard. Markdown samples and
+  orchestrated tests get theirs from their own decisions.
+- running a test by `file:line`. Running by id exists already
+  (`--test-id-filter-file`); running by marker comes with markers.
 
 ## The grammar
 
@@ -489,7 +603,8 @@ requires identical output. Perl is present on every CI runner, which is sigilmd'
 premise.
 
 - Real markers have no space inside the comment: `<!--[[ test: id=... ]]-->`. In a
-  docblock the bare form `[[ test: id=... ]]` is used.
+  docblock the bare form `[[ test: id=... ]]` is used. The bare form is not sigilmd's
+  grammar, so sigilmd's fixtures do not test it; it gets fixtures of its own.
 - `test:` and `run:` are the only marker names Crucible adds.
 - On the first run a marker's closing `<!--/-->` is written if it is missing, as sigilmd
   does. That is the only write outside a marker body.
@@ -526,25 +641,52 @@ Push, wait for CI on that exact commit, then tag. Never rewrite a published tag.
 
 ## Gate
 
-1. Run Hallmark's README and `docs/` as Markdown tests and match what
+### 2.0
+
+1. Run `crucible migrate-names` on a Laravel app's Pest-dialect suite
+   (`uses(TestCase::class)->in(...)` in `Pest.php`, helpers that call `expect()`): the dry
+   run lists each file and line; the run rewrites test files, `Pest.php` and helpers;
+   `--revert` restores them byte for byte. `crucible doctor` exits 0 after it, and 1 with
+   one `use PHPUnit\…;` put back in `tests/`.
+2. Run the rewritten suite on the engine with `->phpunitCompatibility()`, no real PHPUnit
+   or Pest installed and no vendor change, the browser tier on: the same outcomes as on
+   1.x before the rewrite. Remove the declaration and see the named configuration error,
+   not "class not found".
+3. Run it with real PHPUnit installed: D-196's migration mode, unchanged
+   (`LaravelMigrationTest`).
+4. See the run header name the declaration; `stubs/phpunit.php` still passes its drift
+   test against the one map.
+5. `--list-tests-json` lists every test with its id and `file:line` in every dialect;
+   `--list-tests` and `--list-tests-xml` are unchanged in `conformance:cli` (D-135); a test
+   runs by its `file:line`.
+
+### Each later decision
+
+1. Markdown tests: run Hallmark's README and `docs/` as Markdown tests and match what
    `DocsSamplesTest` reports today: the same samples, the same skips, the same failure
    when an output block is edited.
-2. Turn two of Hallmark's `not run` comments into markers, one in a page and one in a
-   docblock. Rename the target test and see the hard error.
-3. Stamp a page through a failing and then a passing run; rerun and get a byte-identical
-   page.
-4. Edit a bound source file without restamping and see `--docs --check` fail.
-5. Run one `vue` sample through a real Vitest project and fold it into the same stamp;
-   remove Vitest and see the sample error, not skip.
-6. Run a Laravel app's feature suite orchestrated on real PHPUnit beside an engine suite:
-   one tally, one exit code, with no alias, stand-in class or vendor change. Remove the
-   binary and see an errored test.
-7. Run a suite twice with no change and see every pass reused and counted as reused;
-   change one dependency and see exactly its tests run; run `--fresh` and see everything
-   run.
-8. Run `crucible redundant` on a real suite and check each finding by hand before trusting
-   the tool.
-9. Drive one run from VS Code and one from Neovim on the same stream.
-10. Run sigilmd's fixtures through the PHP grammar against the Perl script.
+2. Markers: turn two of Hallmark's `not run` comments into markers, one in a page and one
+   in a docblock. Rename the target test and see the hard error.
+3. Stamps: stamp a page through a failing and then a passing run; rerun and get a
+   byte-identical page; rerun on another PHP version and see nothing written. A page with
+   no binding is a hard error.
+4. Stamps: edit a bound source file without restamping and see `--docs --check` fail.
+5. JavaScript samples: once their output is defined, run one `vue` sample through a real
+   Vitest project and fold it into the same stamp; remove Vitest and see the sample
+   error, not skip.
+6. Orchestration: run a Laravel app's feature suite orchestrated on real PHPUnit beside an
+   engine suite: one tally, one exit code, with no alias, stand-in class or vendor change.
+   Pass a selection of files through the binary. Remove the binary and see an errored
+   test.
+7. Result cache: run a suite twice with no change and see every pass reused and counted as
+   reused; change one dependency and see exactly its tests run; run `--fresh` and see
+   everything run. Then the false greens: edit a file an `->impactRule()` routes to the
+   browser group and see the browser tests run; edit a JSON fixture a test reads by path
+   and see that test run, or reported as uncacheable.
+8. Redundant tests: run `crucible redundant` on a real suite and check every finding by
+   hand. It passes when the hand check rejects no "subsumed" finding.
+9. Editor packages: drive one run from VS Code and one from Neovim on the same stream.
+10. Grammar: run sigilmd's fixtures through the PHP grammar against the Perl script, and
+    the bare docblock form's own fixtures.
 
-Then write the `D-xxx`; only then code.
+Each decision writes its `D-xxx` after its gate; only then code.

@@ -13,16 +13,18 @@ suites, engineered like the best runners of other ecosystems.**
 
 **v1's drop-in mode was a proof, not a direction.** To show that one engine could run
 real suites unchanged (Monolog, phpcpd, a Laravel app), v1 stands in for PHPUnit and
-Mockery: it aliases their class names and declares stand-ins for their classes when the
-real package is absent. That proved the engine. It is also Crucible occupying other
+Mockery: it aliases their class names whenever the real package is absent. That proved
+the engine. It is also Crucible deciding, from what is installed, to occupy other
 projects' namespaces, and that is not how Crucible should work with them.
 
-**v2 is a proposal, and it breaks that on purpose.** Crucible defines only its own
-namespace: no aliases, no stand-in classes, nothing in `vendor/`. A suite that needs real
-PHPUnit or Pest keeps them, and Crucible runs the real binary and folds its results into
-the same run, as it already does for Vitest. A suite that moves to the engine keeps
-PHPUnit's or Pest's way of writing tests and imports Crucible's own names. v2 also adds
-code samples in Markdown docs that run as tests and stamp their own results.
+**v2 is a proposal, and it breaks that on purpose.** Crucible claims a foreign name only
+when `crucible.php` declares it, and only for code the project cannot edit, such as a
+framework whose base class names PHPUnit's TestCase. Nothing is written to `vendor/`. The
+project's own tests import Crucible's names; a suite that needs real PHPUnit or Pest can
+keep them, and Crucible runs the real binary and folds its results into the same run, as
+it already does for Vitest. 2.0 is that break and the core's interfaces; the rest of the
+proposal (code samples in Markdown docs that run as tests and stamp their own results,
+the result cache, editor clients) lands as its own decisions on 2.x.
 [proposal-v2.md](proposal-v2.md) explains the change.
 
 ```bash
