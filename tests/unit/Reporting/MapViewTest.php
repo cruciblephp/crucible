@@ -438,6 +438,55 @@ final class MapViewTest extends TestCase
     }
 
     /**
+     * The declared names open the report, which stays once the frame is gone.
+     *
+     * ✗ Before D-200's map line, a run under the default view never said
+     * which foreign names Crucible was answering: the console views print
+     * it above the run, and the map printed nothing a reader could keep.
+     */
+    public function testTheDeclaredNamesOpenTheReport(): void
+    {
+        $aliased = 'Aliased: PHPUnit names, answered by Crucible (->phpunitCompatibility())';
+
+        $this->terminal();
+
+        $stream = $this->memory();
+        $view   = new MapView($stream, fullscreen: true, aliased: $aliased);
+
+        $view->handle($this->envelope(new RunStarted(tests: 2)));
+        $this->finish($view, Outcome::Passed, Outcome::Failed);
+
+        rewind($stream);
+
+        self::assertSame('', (string) stream_get_contents($stream), 'silent while the map is up');
+
+        $view->handle($this->envelope(new RunFinished(new RunSummary(), 0.0, complete: true)));
+
+        rewind($stream);
+        $report = (string) stream_get_contents($stream);
+
+        self::assertStringStartsWith($aliased . "\n", $report, 'the line opens the report');
+        self::assertStringContainsString('Tests:', $report, 'and the report follows it');
+    }
+
+    /** A run that declared nothing gets no line, not an empty one. */
+    public function testNoDeclarationNoLine(): void
+    {
+        $this->terminal();
+
+        $stream = $this->memory();
+        $view   = new MapView($stream, fullscreen: true);
+
+        $view->handle($this->envelope(new RunStarted(tests: 1)));
+        $this->finish($view, Outcome::Passed);
+        $view->handle($this->envelope(new RunFinished(new RunSummary(), 0.0, complete: true)));
+
+        rewind($stream);
+
+        self::assertStringNotContainsString('Aliased:', (string) stream_get_contents($stream));
+    }
+
+    /**
      * The mark cycles through its four phases, one a second.
      *
      * ⚠ Driven by an injected moment for the same reason as the colon:

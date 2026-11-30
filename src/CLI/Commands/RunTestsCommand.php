@@ -1658,6 +1658,7 @@ final class RunTestsCommand
             'compact'       => $options->compact,
             'configuration' => $configurationPath,
             'issues'        => implode(',', $this->listedIssueKinds($options, $configuration)),
+            'aliased'       => $this->aliasedNames($configuration),
         ];
     }
 
@@ -1730,7 +1731,7 @@ final class RunTestsCommand
         }
 
         $key      = $options->view ?? MapView::DEFAULT_KEY;
-        $declared = ['fullscreen', 'colors', 'columns', 'results', 'reverseList', 'compact', 'configuration', 'issues'];
+        $declared = ['fullscreen', 'colors', 'columns', 'results', 'reverseList', 'compact', 'configuration', 'issues', 'aliased'];
         $params   = $configuration->progressViews[$key]['params'] ?? [];
 
         foreach ($this->viewParams($options, $configuration, $configurationPath) as $name => $value) {

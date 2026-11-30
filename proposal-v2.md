@@ -93,9 +93,9 @@ only for code the project cannot edit.**
   file extends it) is reported with the line to add, `->phpunitCompatibility()`. The hint
   rides on the error; nothing throws from an autoloader, because vendor code probes with
   `class_exists()`, which runs the autoloaders and must keep answering false.
-- **Said.** The run header names the declaration (`Aliased: PHPUnit names, answered by
+- **Said.** The run names the declaration (`Aliased: PHPUnit names, answered by
   Crucible (->phpunitCompatibility())`), so a reader of the output knows the names are
-  Crucible's.
+  Crucible's: in the header of the console views, at the top of the map's report.
 - **Not for the project's own code.** A project file that names a declared foreign name
   (`use PHPUnit\Framework\TestCase;`, `Mockery::mock()`) is a `crucible doctor` problem
   (exit 1, D-186), with the file and line. There is no per-run count: it would scan every

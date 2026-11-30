@@ -41,6 +41,7 @@ use function count;
 use function date;
 use function explode;
 use function function_exists;
+use function fwrite;
 use function implode;
 use function intdiv;
 use function max;
@@ -55,6 +56,7 @@ use function sprintf;
 use function str_repeat;
 use function time;
 
+use const PHP_EOL;
 use const SIG_DFL;
 use const SIGALRM;
 
@@ -92,6 +94,7 @@ use const SIGALRM;
         ['name' => 'compact', 'type' => 'bool', 'required' => false, 'default' => false, 'description' => 'Tally only, nothing between the map and it'],
         ['name' => 'configuration', 'type' => 'string', 'required' => false, 'default' => '', 'description' => 'The configuration file to name on the frame, instead of printing it above one that covers it'],
         ['name' => 'issues', 'type' => 'string', 'required' => false, 'default' => '', 'description' => 'Issue kinds to list before the tally, comma-separated: deprecation, notice, warning'],
+        ['name' => 'aliased', 'type' => 'string', 'required' => false, 'default' => '', 'description' => 'The foreign names crucible.php declares (D-200), printed where the report begins'],
     ],
 )]
 final class MapView implements ProgressViewContract
@@ -252,7 +255,7 @@ final class MapView implements ProgressViewContract
      * @param resource $stream
      */
     public function __construct(
-        $stream,
+        private $stream,
         private readonly bool $fullscreen = false,
         bool $colors = false,
         int $columns = 64,
@@ -261,6 +264,7 @@ final class MapView implements ProgressViewContract
         bool $compact = false,
         private readonly string $configuration = '',
         string $issues = '',
+        private readonly string $aliased = '',
     ) {
         $this->terminal = Runtime::terminal();
         $decorated      = Capabilities::color($this->terminal);
@@ -297,6 +301,13 @@ final class MapView implements ProgressViewContract
             // about to be thrown away, and inline it would land inside
             // the region the presenter is still reconciling.
             $this->end();
+
+            // The declared names (D-200) open what stays on screen. The
+            // frame names the configuration, but a frame is gone at exit;
+            // the console views print this line above the run instead.
+            if ($this->aliased !== '') {
+                fwrite($this->stream, $this->aliased . PHP_EOL);
+            }
         }
 
         $this->report->handle($envelope);

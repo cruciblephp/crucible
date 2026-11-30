@@ -7907,7 +7907,9 @@ behind `class_exists()`, and the rest only for `artisan test --parallel` on the 
 
 - **Said.** Under `Configuration: …` the run header names what is declared, `Aliased: PHPUnit
   names, answered by Crucible (->phpunitCompatibility())`, under the same condition as the
-  configuration line: a view that names the configuration itself draws its own frame.
+  configuration line. The map names the configuration on its frame instead, and a frame is
+  gone at exit, so the map takes the line as its `aliased` param and prints it where its
+  report begins, after the frame comes down: the line stays on screen under every view.
 - **Not for the project's own code.** `crucible doctor` loads `crucible.php` and, for each
   declaration in effect, token-scans the project's own PHP files (the suites, the source
   scope and `composer.json`'s `autoload-dev` PSR-4 directories, never `vendor/`) for the

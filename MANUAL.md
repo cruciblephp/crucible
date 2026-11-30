@@ -950,8 +950,9 @@ Crucible answers that name only when crucible.php declares ->phpunitCompatibilit
 
 1. Add `->phpunitCompatibility()` to `crucible.php` when your tests or your framework's base
    classes name PHPUnit's classes; add `->mockeryCompatibility()` when they use Mockery's names
-   without `mockery/mockery` installed. The run header then says so: `Aliased: PHPUnit names,
-   answered by Crucible (->phpunitCompatibility())`.
+   without `mockery/mockery` installed. The run then says so: `Aliased: PHPUnit names,
+   answered by Crucible (->phpunitCompatibility())`, above the run in the console views and
+   at the top of the report once the map closes.
 2. Run `./vendor/bin/crucible doctor`: it lists each of your own files that still names a
    declared class.
 3. Run `./vendor/bin/crucible migrate-names --auto-fix` to rewrite them to Crucible's classes
