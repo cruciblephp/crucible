@@ -31,6 +31,11 @@
 
     foreach ($candidates as $autoloader) {
         if ($autoloader !== null && is_file($autoloader)) {
+            // Before the autoloader: real Pest's functions are declared by
+            // Composer's `files`, which nothing later can undo (D-203).
+            require_once __DIR__ . '/src/Dialect/Pest/PestHoldBack.php';
+            \LucianoPereira\Crucible\Dialect\Pest\PestHoldBack::mark(dirname($autoloader));
+
             require $autoloader;
 
             exit((new \LucianoPereira\Crucible\CLI\Application())->run($argv));

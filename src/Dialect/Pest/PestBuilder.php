@@ -432,17 +432,19 @@ final readonly class PestBuilder
         if (function_exists('test') && !self::vocabularyIsOurs()) {
             throw new ConfigurationException(
                 'the pest dialect stays off: test() is already declared, so its global functions '
-                . 'would mask whatever owns that name (pestphp/pest, normally). PHP has no '
-                . 'function_alias(), so they cannot coexist in one process. Either remove '
-                . 'pestphp/pest, or run Crucible with the vocabulary prelude, which asks Composer '
-                . "not to load Pest's two function files while leaving its classes intact:"
-                . PHP_EOL . PHP_EOL
-                . '    php -d auto_prepend_file=' . __DIR__ . '/vocabulary-prelude.php vendor/bin/crucible'
+                . 'would mask whatever owns that name. PHP has no function_alias(), so they cannot '
+                . 'coexist in one process. The crucible script keeps pestphp/pest\'s functions out '
+                . 'before the autoloader runs (D-203), so something else declared it: a bootstrap '
+                . 'that requires Pest\'s Functions.php, or a process not started through vendor/bin/crucible.'
                 . PHP_EOL,
             );
         }
 
         self::loadVocabulary();
+
+        // Pest's plugins, held back before the autoloader, load now that
+        // Crucible's expect() exists for their extend() calls (D-203).
+        PestHoldBack::release();
 
         // Pest\Laravel\* and Pest\Livewire\livewire() (growth G2
         // follow-up): the real plugin packages that export these

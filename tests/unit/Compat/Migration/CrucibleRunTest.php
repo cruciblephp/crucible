@@ -14,18 +14,13 @@ use LucianoPereira\Crucible\Attributes\CoversClass;
 use LucianoPereira\Crucible\Compat\Migration\CrucibleRun;
 use LucianoPereira\Crucible\Framework\TestCase;
 
-use function array_filter;
-use function array_search;
-use function array_slice;
 use function file_put_contents;
 use function implode;
-use function reset;
-use function str_starts_with;
-use function strlen;
-use function substr;
 use function sys_get_temp_dir;
 use function uniqid;
 use function unlink;
+
+use const PHP_BINARY;
 
 #[CoversClass(CrucibleRun::class)]
 final class CrucibleRunTest extends TestCase
@@ -43,38 +38,16 @@ final class CrucibleRunTest extends TestCase
         @unlink($this->file);
     }
 
-    public function testTheChildCarriesThePestVocabularyPrelude(): void
+    public function testTheChildIsTheBinaryAloneWithItsArguments(): void
     {
-        // compat-check needs BOTH engines live, and on a pest project
-        // they could not be: pest publishes its globals through
-        // Composer's files autoload and PHP has no function_alias(), so
-        // Crucible's dialect stood down and the comparison came back
-        // empty. The prelude asks Composer not to load pest's two
-        // function files, so the child can run the dialect while the
-        // real pest is still installed (D-111).
+        // compat-check needs both engines live on a pest project. The
+        // crucible script holds Pest's family back before the autoloader
+        // (D-203), so the child carries no prelude of its own any more.
         $command = CrucibleRun::command('/bin/crucible', ['--filter', 'x'], '/tmp/events.ndjson');
 
-        $prelude = array_filter(
-            $command,
-            static fn(string $part): bool => str_starts_with($part, 'auto_prepend_file='),
-        );
-
-        self::assertCount(1, $prelude, 'the child must be given the prelude');
-
-        $flagValue = reset($prelude);
-        self::assertIsString($flagValue);
-        self::assertStringEndsWith('/Dialect/Pest/vocabulary-prelude.php', $flagValue);
-        self::assertFileExists(substr($flagValue, strlen('auto_prepend_file=')));
-
-        // -d must immediately precede it, or php reads it as a script.
-        $flag = array_search('-d', $command, true);
-        self::assertIsInt($flag);
-        self::assertSame($flagValue, $command[$flag + 1]);
-
-        // and the real arguments still survive, in order
         self::assertSame(
-            ['/bin/crucible', '--filter', 'x', '--log-events-json', '/tmp/events.ndjson'],
-            array_slice($command, $flag + 2),
+            [PHP_BINARY, '/bin/crucible', '--filter', 'x', '--log-events-json', '/tmp/events.ndjson'],
+            $command,
         );
     }
 

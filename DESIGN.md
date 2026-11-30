@@ -8025,3 +8025,39 @@ run says neither: that is the silent claim D-200 refuses.
 declared is refused with that name and the declaration, and its free name is not aliased.
 `DoctorCommandTest` pins the doctor's problem for `->mockeryCompatibility()` beside an
 installed Mockery (before this entry: no problem, exit 0).
+
+### D-203: the crucible script holds Pest's family back before the autoloader
+
+D-111 kept real Pest's functions out by a prelude passed as `-d auto_prepend_file`, because
+"nothing inside the process is early enough". The `crucible` script is early enough: it runs
+before it requires the autoloader, and workers, `artisan test` and compat-check's child all
+start through it. The owner's review (proposal-v2.md, "Foreign names, the run order and
+analysis") asked for the step to be always on and independent of any declaration.
+
+- **The family.** `PestHoldBack::mark()` reads `vendor/composer/installed.json` and takes
+  pestphp/pest, pestphp/pest-plugin, and every package that requires one of them at any depth;
+  installed.json never lists the root package. ✓ Measured on pestphp/pest 5.3.7 with
+  pest-plugin-laravel 5.0.1: the family is pest, pest-plugin, pest-plugin-arch, -laravel,
+  -mutate and -profanity, and four `files` entries belong to it. pest-plugin-arch is a
+  dependency of Pest, not a dependent, and its `Autoload.php` loads before Pest's own files
+  and declares a global `arch()`: a family taken from pestphp/pest alone would miss it.
+- **Held back, not removed.** Each of the family's `files` entries is marked as loaded in
+  Composer's guard, `$GLOBALS['__composer_autoload_files']`, as Rector marks PHPStan's
+  bootstrap. Every class stays autoloadable. The step costs 2 to 3 ms.
+- **Released after the vocabulary.** When the pest dialect declares Crucible's vocabulary
+  (`PestBuilder::ensureUsable()`), `PestHoldBack::release()` includes the plugins' files in
+  Composer's order, so a plugin's load-time `expect()->extend()` reaches Crucible's
+  `expect()`. Pest's own two files are never included. A file outside the family that needs a
+  plugin's function while it loads would have to require that plugin, which puts it in the
+  family.
+- **compat-check's child** no longer carries the prelude. `vocabulary-prelude.php` stays, for a
+  process not started through the script.
+
+Not in this entry: whether the vocabulary itself waits for a declaration. The pest, crucible
+and inline dialects share it, so that is the owner's ruling.
+
+✓ `PestHoldBackTest`: the family, transitive and with Pest's plugin API, from a package list;
+and in a child process against a vendor laid out like a Pest project, Pest's function file and
+the plugin's are held back while a package outside the family loads, and once
+`ensureUsable()` runs the plugin's `expect()->extend()` works and Pest's file stays out.
+Without the release, the same test fails: `Method [toBeProbe] does not exist`.

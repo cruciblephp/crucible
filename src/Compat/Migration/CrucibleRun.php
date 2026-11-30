@@ -13,7 +13,6 @@ namespace LucianoPereira\Crucible\Compat\Migration;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use LucianoPereira\Crucible\Runner\Process\NullDevice;
 
-use function dirname;
 use function file;
 use function file_get_contents;
 use function is_array;
@@ -35,27 +34,14 @@ use const PHP_BINARY;
 final readonly class CrucibleRun
 {
     /**
-     * The child command, with the pest vocabulary prelude prepended.
+     * The child command: the crucible binary, run as itself.
      *
-     * compat-check compares two engines, so it needs both live -- and on
-     * a pest project they could not be. Pest publishes test(), it() and
-     * expect() through Composer's `files` autoload, so they exist before
-     * any Crucible code runs, and PHP has no function_alias(): a second
-     * declaration is an uncatchable fatal. The dialect therefore stood
-     * down, compat-check discovered nothing on the Crucible side, and
-     * the comparison was empty -- for precisely the users this tool is
-     * aimed at.
-     *
-     * The prelude asks Composer, through its own documented
-     * `__composer_autoload_files` guard, not to include pest's two
-     * function files. Its globals are never defined; every one of its
-     * classes stays autoloadable (D-111).
-     *
-     * Passed unconditionally, because it is a no-op wherever pest is not
-     * installed: it looks for `/pestphp/pest/src/` in the target's own
-     * autoload map and marks nothing when there is nothing to mark.
-     * Making it conditional would mean detecting the child's vendor tree
-     * from the parent, which is one more thing to get wrong for no gain.
+     * compat-check compares two engines, so it needs both live, and on a
+     * pest project Pest publishes test(), it() and expect() through
+     * Composer's `files` autoload before any Crucible code runs. The child
+     * once carried the vocabulary prelude by `-d auto_prepend_file` for that
+     * (D-111). The crucible script now holds Pest's family back itself before
+     * it requires the autoloader (D-203), so the child needs nothing more.
      *
      * @param list<non-empty-string> $extraArgs
      *
@@ -65,8 +51,6 @@ final readonly class CrucibleRun
     {
         return [
             PHP_BINARY,
-            '-d',
-            'auto_prepend_file=' . dirname(__DIR__, 2) . '/Dialect/Pest/vocabulary-prelude.php',
             $binary,
             ...$extraArgs,
             '--log-events-json',
