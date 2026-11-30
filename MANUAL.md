@@ -163,7 +163,8 @@ Crucible answers that name only when crucible.php declares ->phpunitCompatibilit
 ```
 
 `->mockeryCompatibility()` does the same for Mockery's names (D-060), for a suite that uses
-them without `mockery/mockery` installed.
+them without `mockery/mockery` installed. Beside an installed Mockery the run refuses it and
+says so: the real package already answers those names, and Crucible never masks it (D-202).
 
 `#[Depends]` passes a return value along, and skips rather than fails when its dependency
 did not pass. An unmet dependency reports as **untested**, not as a defect — Crucible keeps

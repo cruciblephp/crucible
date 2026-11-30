@@ -20,14 +20,12 @@ use LucianoPereira\Crucible\Double\Mockery\MockeryMock;
 use LucianoPereira\Crucible\Double\Mockery\MockeryPHPUnitIntegration;
 use LucianoPereira\Crucible\Double\Mockery\NoMatchingExpectationException;
 
-use function class_alias;
 use function class_exists;
-use function interface_exists;
-use function trait_exists;
 
 /**
  * The Mockery-name aliases. They load only when the configuration declares
- * ->mockeryCompatibility() (D-200), and never mask an installed package.
+ * ->mockeryCompatibility() (D-200), and never mask an installed package: a
+ * declaration beside a loaded Mockery is refused (D-202).
  * Scope per the 2026-07-16 decision (spec/mockery-api.md): the Pest mocking
  * chapter — M2 core grammar + M3 matchers; the rest answers with named
  * errors from the aliased classes themselves.
@@ -47,21 +45,22 @@ final class MockeryCompatibility
         return self::$loaded;
     }
 
+    /**
+     * Registers every alias, or throws before aliasing anything when a real
+     * Mockery name is already loaded in this process (AliasInstaller). An
+     * installed mockery/mockery always is: Composer's autoloader loads
+     * library/Mockery.php, so the declaration beside it is refused, never
+     * skipped in silence.
+     *
+     * @throws \LucianoPereira\Crucible\Exceptions\ConfigurationException
+     */
     public static function load(): void
     {
-        if (self::$loaded || class_exists('Mockery', false)) {
-            return; // a real Mockery in the process is never masked
+        if (self::$loaded) {
+            return;
         }
 
-        foreach (self::aliases() as $mockeryName => $crucibleClass) {
-            // A name something already declared is left alone: the two mock
-            // interfaces may exist without the Mockery class.
-            if (class_exists($mockeryName, false) || interface_exists($mockeryName, false) || trait_exists($mockeryName, false)) {
-                continue;
-            }
-
-            class_alias($crucibleClass, $mockeryName);
-        }
+        AliasInstaller::install('->mockeryCompatibility()', self::aliases());
 
         self::$loaded = true;
     }

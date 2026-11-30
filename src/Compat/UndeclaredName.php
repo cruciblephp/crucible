@@ -82,12 +82,10 @@ final class UndeclaredName
      */
     private static function declarationFor(string $name): ?string
     {
-        if (!PhpUnitCompatibility::isLoaded() && isset(PhpUnitCompatibility::aliases()[$name])) {
-            return '->phpunitCompatibility()';
-        }
-
-        if (!MockeryCompatibility::isLoaded() && isset(MockeryCompatibility::aliases()[$name])) {
-            return '->mockeryCompatibility()';
+        foreach (ForeignNames::cases() as $names) {
+            if (!$names->isLoaded() && isset($names->aliases()[$name])) {
+                return $names->declaration();
+            }
         }
 
         return null;

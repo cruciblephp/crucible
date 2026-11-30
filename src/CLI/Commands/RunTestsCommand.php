@@ -30,6 +30,7 @@ use LucianoPereira\Crucible\CLI\PostRunReport;
 use LucianoPereira\Crucible\Clock\Clock;
 use LucianoPereira\Crucible\Clock\SourceDateEpoch;
 use LucianoPereira\Crucible\Clock\SystemClock;
+use LucianoPereira\Crucible\Compat\ForeignNames;
 use LucianoPereira\Crucible\Compat\PhpUnitCompatibility;
 use LucianoPereira\Crucible\Configuration\Configuration;
 use LucianoPereira\Crucible\Configuration\Crucible;
@@ -1825,12 +1826,10 @@ final class RunTestsCommand
     {
         $names = [];
 
-        if ($configuration->phpunitCompatibility) {
-            $names['PHPUnit'] = '->phpunitCompatibility()';
-        }
-
-        if ($configuration->mockeryCompatibility) {
-            $names['Mockery'] = '->mockeryCompatibility()';
+        foreach ([ForeignNames::PhpUnit, ForeignNames::Mockery] as $foreign) {
+            if ($foreign->isDeclaredIn($configuration)) {
+                $names[$foreign->label()] = $foreign->declaration();
+            }
         }
 
         if ($names === []) {

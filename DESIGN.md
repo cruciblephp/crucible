@@ -7996,3 +7996,32 @@ raw stdout; a line inside a test and on its declaration both select it; a line i
 test selects all its rows; a line above the first test exits 2 with the line named.
 `InlineDialectTest` pins the line of every check and doctest in the inline fixture,
 `PestLocationTest` a plain test, a data-set test, a nested `describe()` and a body-less call.
+
+### D-202: one declaration per case, one rule for every alias map
+
+The owner's review of D-200 (proposal-v2.md, "Foreign names, the run order and analysis").
+`PhpUnitCompatibility` and `MockeryCompatibility` did one job by two rules: the first refused
+its map when a real PHPUnit class was already loaded, the second skipped the whole map when
+`Mockery` was loaded and, failing that, each name something had already declared. A skipped
+name is answered by the real package while its neighbors are answered by Crucible, and the
+run says neither: that is the silent claim D-200 refuses.
+
+- **One rule.** `AliasInstaller::install()` checks every name of a map before it makes any
+  alias. A name already declared in the process, class, interface or trait, refuses the whole
+  map with a configuration error that names it and the declaration to remove. Nothing is
+  half-aliased. PHPUnit's refusal is unchanged; Mockery's skip becomes the same refusal.
+- **An installed Mockery always meets it.** mockery/mockery lists `library/Mockery.php`
+  under Composer's `files`, so the autoloader loads `Mockery` before any run: the declaration
+  beside the real package is refused, not skipped. `crucible doctor` says so as a problem
+  before a run does. phpunit/phpunit's `files` entry declares functions only, so its classes
+  load later and migration mode still aliases first (D-019, D-196).
+- **One case per declaration.** `ForeignNames` has a case for each: its `crucible.php` line,
+  its label, its package, its one map and whether it is loaded. Process setup, the
+  undeclared-name hint, `DeclaredNames` (the doctor and `migrate-names`) and the `Aliased:`
+  line ask it, so the next declaration is a case, not a branch in each reader. The maps keep
+  their home in the two classes, where D-177's stubs read them.
+
+✓ `AliasInstallerTest`: a map with no name taken is installed; a map with one name already
+declared is refused with that name and the declaration, and its free name is not aliased.
+`DoctorCommandTest` pins the doctor's problem for `->mockeryCompatibility()` beside an
+installed Mockery (before this entry: no problem, exit 0).

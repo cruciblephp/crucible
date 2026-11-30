@@ -11,7 +11,7 @@ declare(strict_types=1);
 namespace LucianoPereira\Crucible\Runner;
 
 use LucianoPereira\Crucible\Assert\Differ;
-use LucianoPereira\Crucible\Compat\MockeryCompatibility;
+use LucianoPereira\Crucible\Compat\ForeignNames;
 use LucianoPereira\Crucible\Compat\PhpUnitCompatibility;
 use LucianoPereira\Crucible\Configuration\Configuration;
 use LucianoPereira\Crucible\Configuration\Overrides;
@@ -60,13 +60,11 @@ final class ProcessSetup
      */
     public static function compatibility(Configuration $configuration): ?string
     {
-        if ($configuration->mockeryCompatibility) {
-            MockeryCompatibility::load();
+        foreach (ForeignNames::declaredIn($configuration) as $names) {
+            $names->load();
         }
 
-        if ($configuration->phpunitCompatibility) {
-            PhpUnitCompatibility::load();
-
+        if (ForeignNames::PhpUnit->isDeclaredIn($configuration)) {
             return null;
         }
 

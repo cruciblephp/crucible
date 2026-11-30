@@ -195,7 +195,11 @@ final class DoctorCommandTest extends TestCase
 
         [$exit, $output] = $this->doctor(['mockery/mockery']);
 
-        self::assertSame(0, $exit, 'An installed Mockery is the real package, never masked: ' . $output);
+        // An installed Mockery loads its own names, so the run refuses the
+        // declaration beside it (D-202): that is the problem, not the use.
+        self::assertSame(1, $exit, $output);
+        self::assertStringContainsString('->mockeryCompatibility() is declared, and mockery/mockery is installed, which loads its own names: the run refuses the declaration', $output);
+        self::assertStringNotContainsString('tests/FooTest.php:3 names Mockery', $output);
     }
 
     public function testAConfigurationThatCannotLoadIsANoteNotAProblem(): void

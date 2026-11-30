@@ -27,11 +27,8 @@ use LucianoPereira\Crucible\Exceptions\ConfigurationException;
 use LucianoPereira\Crucible\Framework\TestCase;
 
 use function basename;
-use function class_alias;
 use function class_exists;
 use function glob;
-use function implode;
-use function sprintf;
 
 /**
  * The PHPUnit-namespace compatibility layer. The aliases load only when
@@ -72,7 +69,7 @@ final class PhpUnitCompatibility
 
     /**
      * Registers every alias, or throws before aliasing anything when
-     * real PHPUnit classes are already loaded in this process.
+     * real PHPUnit classes are already loaded in this process (AliasInstaller).
      *
      * @throws ConfigurationException
      */
@@ -82,28 +79,7 @@ final class PhpUnitCompatibility
             return;
         }
 
-        $aliases = self::aliases();
-
-        $alreadyReal = [];
-
-        foreach ($aliases as $phpunitName => $crucibleClass) {
-            if (class_exists($phpunitName, false)) {
-                $alreadyReal[] = $phpunitName;
-            }
-        }
-
-        if ($alreadyReal !== []) {
-            throw new ConfigurationException(sprintf(
-                "PHPUnit classes are already loaded in this process (%s); Crucible's compatibility "
-                . 'aliases cannot be installed. Ensure the bootstrap does not load PHPUnit, or run '
-                . "without compatibility aliases by extending Crucible's TestCase directly.",
-                implode(', ', $alreadyReal),
-            ));
-        }
-
-        foreach ($aliases as $phpunitName => $crucibleClass) {
-            class_alias($crucibleClass, $phpunitName);
-        }
+        AliasInstaller::install('->phpunitCompatibility()', self::aliases());
 
         self::$loaded = true;
 

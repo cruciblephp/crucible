@@ -47,16 +47,39 @@ final readonly class DeclaredNames
     {
         $declarations = [];
 
-        if ($configuration->phpunitCompatibility) {
-            $declarations['->phpunitCompatibility()'] = PhpUnitCompatibility::aliases();
-        }
+        foreach (ForeignNames::declaredIn($configuration) as $names) {
+            // An installed package that loads its own names is the real one:
+            // the run refuses the declaration (refused() below), and the
+            // project's uses of its names are its own business.
+            if ($names->installedPackageLoadsItsNames() && $installed($names->package())) {
+                continue;
+            }
 
-        // An installed Mockery is never masked: its names are the real package's.
-        if ($configuration->mockeryCompatibility && !$installed('mockery/mockery')) {
-            $declarations['->mockeryCompatibility()'] = MockeryCompatibility::aliases();
+            $declarations[$names->declaration()] = $names->aliases();
         }
 
         return $declarations;
+    }
+
+    /**
+     * The declarations a run will refuse: declared beside an installed package
+     * that loads its own names with the autoloader (D-202).
+     *
+     * @param Closure(string): bool $installed package presence
+     *
+     * @return list<ForeignNames>
+     */
+    public static function refused(Configuration $configuration, Closure $installed): array
+    {
+        $refused = [];
+
+        foreach (ForeignNames::declaredIn($configuration) as $names) {
+            if ($names->installedPackageLoadsItsNames() && $installed($names->package())) {
+                $refused[] = $names;
+            }
+        }
+
+        return $refused;
     }
 
     /**

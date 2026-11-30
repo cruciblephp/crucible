@@ -202,6 +202,15 @@ final readonly class DoctorCommand
             return;
         }
 
+        foreach (DeclaredNames::refused($configuration, $installed) as $names) {
+            $line('problem', sprintf(
+                '%s is declared, and %s is installed, which loads its own names: the run refuses the declaration (D-202) — remove %s.',
+                $names->declaration(),
+                $names->package(),
+                $names->declaration(),
+            ));
+        }
+
         $declarations = DeclaredNames::in($configuration, $installed);
 
         if ($declarations === []) {
