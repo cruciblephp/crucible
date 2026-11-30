@@ -95,7 +95,10 @@ final readonly class FoldingTree implements Block
             $visible[$label] = $node;
         }
 
-        if (count($folded) === 1) {
+        // A fold of one is pointless, and so is a fold of everything:
+        // with no directory left above it there is no tail, only the
+        // whole tree hidden behind one line.
+        if (count($folded) === 1 || $visible === []) {
             $visible += $folded;
             $folded = [];
         }
