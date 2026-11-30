@@ -78,22 +78,33 @@ final class ArchRule
      * The classes this rule is about, by namespace or exact name.
      * `*` matches within a namespace segment, `**` across segments, and
      * a pattern with no wildcard is a prefix — naming a namespace is
-     * what a rule almost always means.
+     * what a rule almost always means. A list counts as its names, as
+     * Pest's `arch()->expect(['App\Models', 'App\Http'])` passes them.
+     *
+     * @param string|list<string> ...$targets
      */
-    public function expect(string ...$targets): self
+    public function expect(string|array ...$targets): self
     {
         foreach ($targets as $target) {
-            $this->targets[] = $target;
+            foreach ((array) $target as $one) {
+                $this->targets[] = $one;
+            }
         }
 
         return $this;
     }
 
-    /** Classes the rule does not apply to; same pattern grammar. */
-    public function ignoring(string ...$patterns): self
+    /**
+     * Classes the rule does not apply to; same pattern grammar, a list too.
+     *
+     * @param string|list<string> ...$patterns
+     */
+    public function ignoring(string|array ...$patterns): self
     {
         foreach ($patterns as $pattern) {
-            $this->ignored[] = $pattern;
+            foreach ((array) $pattern as $one) {
+                $this->ignored[] = $one;
+            }
         }
 
         return $this;
