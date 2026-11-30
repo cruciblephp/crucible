@@ -202,6 +202,23 @@ final class DoctorCommandTest extends TestCase
         self::assertStringNotContainsString('tests/FooTest.php:3 names Mockery', $output);
     }
 
+    /** Found dogfooding the doctor on this repository: it is the package, so it has no vendor/bin/crucible. */
+    public function testCruciblesOwnCheckoutRunsThroughItsOwnBinary(): void
+    {
+        unlink($this->dir . '/vendor/bin/crucible');
+        $this->write('crucible', "#!/usr/bin/env php\n");
+
+        [, $output] = $this->doctor([]);
+        self::assertStringContainsString('vendor/bin/crucible is missing', $output, 'a project that installs Crucible still needs vendor/bin/crucible');
+
+        Runtime::setTerminal(new FakeTerminal(interactive: false));
+        $this->write('composer.json', '{"name":"cruciblephp/crucible"}');
+
+        [, $output] = $this->doctor([]);
+        self::assertStringContainsString('This is Crucible\'s own checkout; its binary is ./crucible.', $output);
+        self::assertStringNotContainsString('vendor/bin/crucible is missing', $output);
+    }
+
     public function testAConfigurationThatCannotLoadIsANoteNotAProblem(): void
     {
         [$exit, $output] = $this->doctor([]);
