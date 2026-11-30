@@ -668,7 +668,9 @@ final class RunTestsCommand
         // a moment later and left under the report as though it were part
         // of the run's output.
         if (!$options->noOutput && !in_array('configuration', $declared, true)) {
-            CliOutput::line(sprintf('Configuration: %s' . PHP_EOL, $loaded->path));
+            $aliased = $this->aliasedNames($configuration);
+
+            CliOutput::line(sprintf('Configuration: %s', $loaded->path) . ($aliased === null ? '' : PHP_EOL . $aliased) . PHP_EOL);
         }
 
         if ($injected !== []) {
@@ -1781,17 +1783,42 @@ final class RunTestsCommand
     }
 
     /**
-     * The coexistence policy (DESIGN.md D-019): aliases load
-     * automatically only when the real PHPUnit is absent; with PHPUnit
-     * installed they require an explicit opt-in, which fails fast if
-     * PHPUnit classes are already loaded. Runs before the bootstrap so
-     * the aliases win the namespace. Returns the user-facing note
-     * instead of printing it — worker processes must keep their
-     * protocol channel separate from user output.
+     * The foreign names the configuration declares (D-200), loaded before
+     * the bootstrap so the aliases win the namespace. Returns the
+     * user-facing note instead of printing it — worker processes must keep
+     * their protocol channel separate from user output.
      */
     private function applyCompatibilityPolicy(Configuration $configuration): ?string
     {
         return ProcessSetup::compatibility($configuration);
+    }
+
+    /**
+     * The header line that says Crucible's classes answer another
+     * package's names, so a reader of the output knows (D-200); null when
+     * nothing is declared.
+     */
+    private function aliasedNames(Configuration $configuration): ?string
+    {
+        $names = [];
+
+        if ($configuration->phpunitCompatibility) {
+            $names['PHPUnit'] = '->phpunitCompatibility()';
+        }
+
+        if ($configuration->mockeryCompatibility) {
+            $names['Mockery'] = '->mockeryCompatibility()';
+        }
+
+        if ($names === []) {
+            return null;
+        }
+
+        return sprintf(
+            'Aliased: %s names, answered by Crucible (%s)',
+            implode(' and ', array_keys($names)),
+            implode(', ', $names),
+        );
     }
 
     /**

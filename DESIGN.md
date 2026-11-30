@@ -7902,11 +7902,22 @@ behind `class_exists()`, and the rest only for `artisan test --parallel` on the 
   are the one home of their names: the aliases, the named error and `stubs/phpunit.php`
   (D-177) all read them. `shouldAutoEnable()` is gone from both.
 
-Not in this entry, each its own step of the same proposal: the run header naming the
-declaration, `crucible doctor` refusing a foreign name in the project's own files,
-`crucible migrate-names`, and the pest dialect's functions moving out of the global
-namespace. `phpstan/bootstrap.php` keeps D-049's loadability rule, because PHPStan does not
-read `crucible.php`.
+- **Said.** Under `Configuration: …` the run header names what is declared, `Aliased: PHPUnit
+  names, answered by Crucible (->phpunitCompatibility())`, under the same condition as the
+  configuration line: a view that names the configuration itself draws its own frame.
+- **Not for the project's own code.** `crucible doctor` loads `crucible.php` and, for each
+  declaration in effect, token-scans the project's own PHP files (the suites, the source
+  scope and `composer.json`'s `autoload-dev` PSR-4 directories, never `vendor/`) for the
+  declared names: an import, a qualified reference, a group import whose prefix holds them,
+  a bare imported name. Each use is a problem with its file, line and the Crucible class to
+  import (`ForeignNameUse`). An installed `mockery/mockery` is the real package, so its names
+  are not flagged. A `crucible.php` that cannot load is a note, not a problem. The
+  proposal's per-run note with the count is not built: it would scan every own file on
+  every run, and the doctor is where a migration is checked.
+
+Not in this entry, each its own step of the same proposal: `crucible migrate-names`, and the
+pest dialect's functions moving out of the global namespace. `phpstan/bootstrap.php` keeps
+D-049's loadability rule, because PHPStan does not read `crucible.php`.
 
 ✓ `DeclaredNamesTest` runs the real binary on a temporary project with neither package
 installed: a PHPUnit-style test, a framework-shaped base class reached through `uses()`, and
@@ -7914,3 +7925,8 @@ a class implementing `Mockery\MockInterface` each exit 2 with their declaration 
 shutdown note follows; declared, the same suite passes; an unrelated missing class is left to
 PHP. Against the source before this change the three undeclared cases fail (the automatic
 aliases ran them, exit 0). `XmlMigratorTest` pins the declaration in every migrated file.
+The same test pins the header line for one declaration, for both, and its absence on a suite
+of Crucible's own names. `DoctorCommandTest` pins a declared import, a group import, an
+`autoload-dev` helper, a name in a comment or string (not a use), Mockery with and without
+the real package, an undeclared name (not the doctor's to flag) and an unloadable
+configuration (a note).

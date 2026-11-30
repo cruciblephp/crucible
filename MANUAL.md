@@ -944,6 +944,15 @@ still installed, a `phpunit.xml` not yet migrated, the PHPStan extension missing
 twice, and a `composer.json` that disables package discovery for the bridge. It exits 1 only for
 a problem that breaks the drop-in story; migration-mode notes do not fail it.
 
+With `->phpunitCompatibility()` or `->mockeryCompatibility()` declared, it also checks that the
+names serve vendor code only (D-200). Each use of a declared name in the project's own files —
+the suites, the source scope and `composer.json`'s `autoload-dev` directories — is a problem,
+with the class to import instead:
+
+```
+  problem tests/Unit/ExampleTest.php:5 names PHPUnit\Framework\TestCase, which ->phpunitCompatibility() answers for vendor code only — import LucianoPereira\Crucible\Framework\TestCase.
+```
+
 On a Laravel application the package's service provider registers `php artisan test`. The bridge
 mirrors the engine's options — including `--last-failed`, `--profile`, repeated
 `--testsuite`/`--group`, coverage targets and the display/fail-on switches — and appends tokens

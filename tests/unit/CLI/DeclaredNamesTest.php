@@ -129,6 +129,43 @@ final class DeclaredNamesTest extends TestCase
 
         self::assertSame(0, $exit, 'stdout: ' . $stdout . ' stderr: ' . $stderr);
         self::assertStringContainsString('Tests: 2. Passed: 2,', $stdout);
+        self::assertStringContainsString('Aliased: PHPUnit names, answered by Crucible (->phpunitCompatibility())', $stdout, 'The header says whose names Crucible answers.');
+    }
+
+    public function testBothDeclarationsAreNamedInTheHeader(): void
+    {
+        $this->configure('->phpunitCompatibility()->mockeryCompatibility()');
+        $this->writePhpUnitStyleTest();
+
+        [$exit, $stdout] = $this->crucible();
+
+        self::assertSame(0, $exit, $stdout);
+        self::assertStringContainsString('Aliased: PHPUnit and Mockery names, answered by Crucible (->phpunitCompatibility(), ->mockeryCompatibility())', $stdout);
+    }
+
+    public function testASuiteOnCruciblesOwnNamesHasNoAliasedLine(): void
+    {
+        $this->configure('');
+        file_put_contents($this->project . '/tests/OwnNamesTest.php', <<<'SOURCE'
+            <?php
+
+            declare(strict_types=1);
+
+            use LucianoPereira\Crucible\Framework\TestCase;
+
+            final class OwnNamesTest extends TestCase
+            {
+                public function testItRuns(): void
+                {
+                    self::assertTrue(true);
+                }
+            }
+            SOURCE);
+
+        [$exit, $stdout] = $this->crucible();
+
+        self::assertSame(0, $exit, $stdout);
+        self::assertStringNotContainsString('Aliased:', $stdout);
     }
 
     /** A name no declaration answers is not this rule's to explain: PHP's own fatal stands. */

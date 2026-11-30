@@ -12,18 +12,33 @@ namespace LucianoPereira\Crucible\CLI\Commands;
 
 use Closure;
 use Composer\InstalledVersions;
+use FilesystemIterator;
 use LucianoPereira\Crucible\CLI\Phpstan;
 use LucianoPereira\Crucible\CLI\PhpstanNeon;
+use LucianoPereira\Crucible\Compat\ForeignNameUse;
+use LucianoPereira\Crucible\Compat\MockeryCompatibility;
+use LucianoPereira\Crucible\Compat\PhpUnitCompatibility;
+use LucianoPereira\Crucible\Configuration\Configuration;
+use LucianoPereira\Crucible\Configuration\Loader;
 use LucianoPereira\Crucible\Console\Output\CliOutput;
+use LucianoPereira\Crucible\Exceptions\ConfigurationException;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SplFileInfo;
 
+use function array_keys;
 use function file_get_contents;
 use function in_array;
 use function is_array;
+use function is_dir;
 use function is_file;
 use function is_string;
 use function json_decode;
+use function sort;
 use function sprintf;
+use function str_ends_with;
+use function str_starts_with;
 
 /**
  * `crucible doctor`: the migration's current state, in one answer.
@@ -98,6 +113,8 @@ final readonly class DoctorCommand
                 : 'phpunit/phpunit is installed: with ->phpunitCompatibility() Crucible is in migration mode; without it, tests extend Crucible\'s TestCase.');
         }
 
+        $this->foreignNames($workingDirectory, $installed, $line);
+
         if ($installed('orchestra/testbench')) {
             $line('warn', 'orchestra/testbench (the meta package) requires phpunit/phpunit; switch to orchestra/testbench-core and keep ->phpunitCompatibility().');
         } elseif ($installed('orchestra/testbench-core')) {
@@ -170,5 +187,147 @@ final readonly class DoctorCommand
         ));
 
         return $problems === 0 ? 0 : 1;
+    }
+
+    /**
+     * A declared foreign name is for code the project cannot edit (D-200);
+     * each use of one in the project's own files is a problem, named with
+     * its file, line and the Crucible class to import instead.
+     *
+     * @param Closure(string): bool          $installed
+     * @param Closure(string, string): void $line
+     */
+    private function foreignNames(WorkingDirectory $workingDirectory, Closure $installed, Closure $line): void
+    {
+        $loader = new Loader();
+
+        if (!$loader->exists($workingDirectory)) {
+            return;
+        }
+
+        try {
+            $configuration = $loader->load($workingDirectory)->configuration;
+        } catch (ConfigurationException $e) {
+            $line('note', 'crucible.php could not be loaded, so its declared names were not checked: ' . $e->getMessage());
+
+            return;
+        }
+
+        $declarations = [];
+
+        if ($configuration->phpunitCompatibility) {
+            $declarations['->phpunitCompatibility()'] = PhpUnitCompatibility::aliases();
+        }
+
+        // An installed Mockery is never masked: its names are the real package's.
+        if ($configuration->mockeryCompatibility && !$installed('mockery/mockery')) {
+            $declarations['->mockeryCompatibility()'] = MockeryCompatibility::aliases();
+        }
+
+        if ($declarations === []) {
+            return;
+        }
+
+        $found = 0;
+
+        foreach ($this->projectFiles($configuration, $workingDirectory) as $file) {
+            foreach ($declarations as $declaration => $names) {
+                foreach (ForeignNameUse::in($file, $names) as $use) {
+                    $found++;
+                    $line('problem', sprintf(
+                        '%s:%d names %s, which %s answers for vendor code only — %s.',
+                        $workingDirectory->relative($use->file),
+                        $use->line,
+                        $use->name,
+                        $declaration,
+                        $use->target === null ? 'import Crucible\'s classes instead' : 'import ' . $use->target,
+                    ));
+                }
+            }
+        }
+
+        if ($found === 0) {
+            $line('ok', 'The project\'s own files use Crucible\'s names; the declared ones serve vendor code only.');
+        }
+    }
+
+    /**
+     * The project's own PHP files: the configured suites, the source scope and
+     * composer.json's autoload-dev PSR-4 directories — never vendor/.
+     *
+     * @return list<non-empty-string>
+     */
+    private function projectFiles(Configuration $configuration, WorkingDirectory $workingDirectory): array
+    {
+        $directories = [];
+        $files       = [];
+
+        foreach ($configuration->testSuites as $suite) {
+            $directories = [...$directories, ...$suite->directories];
+            $files       = [...$files, ...$suite->files];
+        }
+
+        $directories = [...$directories, ...$configuration->source->includeDirectories, ...$this->autoloadDevDirectories($workingDirectory)];
+        $files       = [...$files, ...$configuration->source->includeFiles];
+        $vendor      = $workingDirectory->path . '/vendor/';
+        $found       = [];
+
+        foreach ($files as $file) {
+            $absolute = $workingDirectory->absolute($file);
+
+            if (is_file($absolute)) {
+                $found[$absolute] = true;
+            }
+        }
+
+        foreach ($directories as $directory) {
+            $absolute = $workingDirectory->absolute($directory);
+
+            if (!is_dir($absolute)) {
+                continue;
+            }
+
+            $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($absolute, FilesystemIterator::SKIP_DOTS));
+
+            foreach ($iterator as $entry) {
+                if (!$entry instanceof SplFileInfo || !$entry->isFile() || !str_ends_with($entry->getFilename(), '.php')) {
+                    continue;
+                }
+
+                $path = $entry->getPathname();
+
+                if ($path !== '' && !str_starts_with($path, $vendor)) {
+                    $found[$path] = true;
+                }
+            }
+        }
+
+        $paths = array_keys($found);
+        sort($paths);
+
+        return $paths;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function autoloadDevDirectories(WorkingDirectory $workingDirectory): array
+    {
+        $manifest = is_file($workingDirectory->path . '/composer.json')
+            ? json_decode((string) file_get_contents($workingDirectory->path . '/composer.json'), true)
+            : null;
+        $autoload    = is_array($manifest) && is_array($manifest['autoload-dev'] ?? null) ? $manifest['autoload-dev'] : [];
+        $psr4        = is_array($autoload['psr-4'] ?? null) ? $autoload['psr-4'] : [];
+        $directories = [];
+
+        foreach ($psr4 as $paths) {
+            foreach ((array) $paths as $path) {
+                if (is_string($path) && $path !== '') {
+                    $directories[] = $path;
+                }
+            }
+        }
+
+        return $directories;
     }
 }

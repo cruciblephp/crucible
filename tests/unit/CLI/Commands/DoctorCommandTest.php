@@ -17,6 +17,7 @@ use LucianoPereira\Crucible\Console\Terminal\FakeTerminal;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use LucianoPereira\Crucible\Framework\TestCase;
 
+use function dirname;
 use function file_exists;
 use function file_put_contents;
 use function in_array;
@@ -116,6 +117,115 @@ final class DoctorCommandTest extends TestCase
 
         self::assertSame(1, $exit);
         self::assertStringContainsString('disables package discovery', $output);
+    }
+
+    /** D-200: the declaration serves vendor code; the project's own file names Crucible's class. */
+    public function testAProjectFileNamingADeclaredNameIsAProblem(): void
+    {
+        $this->configure('->phpunitCompatibility()');
+        $this->write('tests/FooTest.php', "<?php\n\ndeclare(strict_types=1);\n\nuse PHPUnit\\Framework\\TestCase;\n\nfinal class FooTest extends TestCase {}\n");
+
+        [$exit, $output] = $this->doctor([]);
+
+        self::assertSame(1, $exit, $output);
+        self::assertStringContainsString(
+            'tests/FooTest.php:5 names PHPUnit\Framework\TestCase, which ->phpunitCompatibility() answers for vendor code only — import LucianoPereira\Crucible\Framework\TestCase.',
+            $output,
+        );
+    }
+
+    public function testAGroupImportOfDeclaredNamesIsAProblem(): void
+    {
+        $this->configure('->phpunitCompatibility()');
+        $this->write('tests/FooTest.php', "<?php\n\nuse PHPUnit\\Framework\\Attributes\\{Test, Group};\n");
+
+        [$exit, $output] = $this->doctor([]);
+
+        self::assertSame(1, $exit, $output);
+        self::assertStringContainsString('tests/FooTest.php:3 names PHPUnit\Framework\Attributes, which ->phpunitCompatibility() answers for vendor code only — import Crucible\'s classes instead.', $output);
+    }
+
+    /** A helper outside the suites but in autoload-dev is the project's own code too. */
+    public function testAnAutoloadDevHelperIsScanned(): void
+    {
+        $this->configure('->phpunitCompatibility()');
+        file_put_contents($this->dir . '/composer.json', '{"autoload-dev":{"psr-4":{"Tests\\\\":"support/"}}}');
+        $this->write('support/Helper.php', "<?php\n\nnamespace Tests;\n\nfunction check(): void { \\PHPUnit\\Framework\\Assert::assertTrue(true); }\n");
+
+        [$exit, $output] = $this->doctor([]);
+
+        self::assertSame(1, $exit, $output);
+        self::assertStringContainsString('support/Helper.php:5 names PHPUnit\Framework\Assert', $output);
+    }
+
+    public function testUndeclaredNamesAreNotTheDoctorsToFlag(): void
+    {
+        $this->configure('');
+        $this->write('tests/FooTest.php', "<?php\n\nuse PHPUnit\\Framework\\TestCase;\n");
+
+        [$exit, $output] = $this->doctor([]);
+
+        self::assertSame(0, $exit, $output);
+        self::assertStringNotContainsString('names PHPUnit', $output);
+    }
+
+    /** A name in a comment or a string is not a use. */
+    public function testCrucibleNamesPassWithTheDeclaration(): void
+    {
+        $this->configure('->phpunitCompatibility()');
+        $this->write('tests/FooTest.php', "<?php\n\nuse LucianoPereira\\Crucible\\Framework\\TestCase;\n\n// was PHPUnit\\Framework\\TestCase\nfinal class FooTest extends TestCase { private string \$was = 'PHPUnit\\Framework\\TestCase'; }\n");
+
+        [$exit, $output] = $this->doctor([]);
+
+        self::assertSame(0, $exit, $output);
+        self::assertStringContainsString('The project\'s own files use Crucible\'s names', $output);
+    }
+
+    public function testADeclaredMockeryNameIsAProblemOnlyWithoutTheRealPackage(): void
+    {
+        $this->configure('->mockeryCompatibility()');
+        $this->write('tests/FooTest.php', "<?php\n\nuse Mockery;\n");
+
+        [$exit, $output] = $this->doctor([]);
+
+        self::assertSame(1, $exit, $output);
+        self::assertStringContainsString('tests/FooTest.php:3 names Mockery, which ->mockeryCompatibility() answers for vendor code only', $output);
+
+        Runtime::setTerminal(new FakeTerminal(interactive: false));
+
+        [$exit, $output] = $this->doctor(['mockery/mockery']);
+
+        self::assertSame(0, $exit, 'An installed Mockery is the real package, never masked: ' . $output);
+    }
+
+    public function testAConfigurationThatCannotLoadIsANoteNotAProblem(): void
+    {
+        [$exit, $output] = $this->doctor([]);
+
+        self::assertSame(0, $exit, $output);
+        self::assertStringContainsString('crucible.php could not be loaded, so its declared names were not checked', $output);
+    }
+
+    private function configure(string $declaration): void
+    {
+        file_put_contents($this->dir . '/crucible.php', <<<PHP
+            <?php
+
+            return \\LucianoPereira\\Crucible\\Configuration\\Crucible::configure()
+                ->testSuite('unit', 'tests')
+                {$declaration};
+            PHP);
+    }
+
+    private function write(string $relative, string $contents): void
+    {
+        $path = $this->dir . '/' . $relative;
+
+        if (!is_dir(dirname($path))) {
+            mkdir(dirname($path), 0o777, true);
+        }
+
+        file_put_contents($path, $contents);
     }
 
     /**
