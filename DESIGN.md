@@ -7915,9 +7915,23 @@ behind `class_exists()`, and the rest only for `artisan test --parallel` on the 
   proposal's per-run note with the count is not built: it would scan every own file on
   every run, and the doctor is where a migration is checked.
 
-Not in this entry, each its own step of the same proposal: `crucible migrate-names`, and the
-pest dialect's functions moving out of the global namespace. `phpstan/bootstrap.php` keeps
-D-049's loadability rule, because PHPStan does not read `crucible.php`.
+- **The rewrite is the doctor's report, applied.** `crucible migrate-names` reads the same
+  `DeclaredNames` (the declarations in effect, the project's own files) and the same
+  `ForeignNameUse` scan, so what the doctor reports it rewrites and nothing else. Each name
+  becomes the class its map answers it with (`NameRewriter`), one splice per name: an import
+  keeps the short name the code uses (`… AssertionFailedError as ExpectationFailedException`)
+  or its own `as`; any other reference, a trait in a class body included, is written fully
+  qualified, so a namespaced file means the same class; a group import's prefix becomes the
+  one Crucible namespace with the same short names, and without one it is reported for a hand
+  edit. In the shape of `compat-check` (D-092): alone it lists and writes nothing (exit 1
+  while anything is left), `--auto-fix` writes after a full-file `FixManifest` backup,
+  `--revert` restores. ✓ Measured on the panel this proposal was reviewed from (a Laravel 13
+  app, 150 Pest-dialect files): its own tests name no PHPUnit or Mockery class, so it needs
+  only the declaration; Laravel's base class is vendor code.
+
+Not in this entry: the pest dialect's functions moving out of the global namespace, which
+the proposal leaves to a ruling, and the rewrite that would carry it. `phpstan/bootstrap.php`
+keeps D-049's loadability rule, because PHPStan does not read `crucible.php`.
 
 ✓ `DeclaredNamesTest` runs the real binary on a temporary project with neither package
 installed: a PHPUnit-style test, a framework-shaped base class reached through `uses()`, and
@@ -7929,4 +7943,8 @@ The same test pins the header line for one declaration, for both, and its absenc
 of Crucible's own names. `DoctorCommandTest` pins a declared import, a group import, an
 `autoload-dev` helper, a name in a comment or string (not a use), Mockery with and without
 the real package, an undeclared name (not the doctor's to flag) and an unloadable
-configuration (a note).
+configuration (a note). `MigrateNamesCommandTest` pins the listing (nothing written), the
+exact rewritten text of a file with an import, a renamed import, a group import, a qualified
+call, a comment and a string; the result passes `php -l`, the doctor then reports nothing,
+and `--revert` restores the file byte for byte; a kept `as`, a trait in a class body written
+fully qualified, a group with no one namespace left for a hand edit, and nothing declared.

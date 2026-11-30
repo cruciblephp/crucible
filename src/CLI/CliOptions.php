@@ -154,7 +154,7 @@ final readonly class CliOptions
         '--update-deprecations-baseline' => '--update-baseline',
     ];
 
-    private const array COMMANDS = ['migrate-config', 'flakes', 'phpstan-init', 'doctor', 'lint-inline', 'mutation-index', 'mutate', 'compat-check', 'extensions', 'manual', 'completion'];
+    private const array COMMANDS = ['migrate-config', 'migrate-names', 'flakes', 'phpstan-init', 'doctor', 'lint-inline', 'mutation-index', 'mutate', 'compat-check', 'extensions', 'manual', 'completion'];
 
     /**
      * @param ?non-empty-string       $configuration
@@ -214,6 +214,7 @@ final readonly class CliOptions
         public bool $init = false,
         public bool $worker = false,
         public bool $migrateConfig = false,
+        public bool $migrateNames = false,
         public bool $phpstanInit = false,
         public bool $lintInline = false,
         public bool $mutationIndex = false,
@@ -771,6 +772,7 @@ final readonly class CliOptions
             init: isset($flags['--init']),
             worker: isset($flags['--worker']),
             migrateConfig: isset($flags['migrate-config']),
+            migrateNames: isset($flags['migrate-names']),
             phpstanInit: isset($flags['phpstan-init']),
             lintInline: isset($flags['lint-inline']),
             mutationIndex: isset($flags['mutation-index']),

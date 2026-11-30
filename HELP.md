@@ -23,6 +23,7 @@ stops the run with exit 2. Unknown options are errors, never ignored. A CLI opti
 |---|---|
 | `crucible` | Run the suite |
 | `crucible migrate-config` | Convert `phpunit.xml`(`.dist`) into a `crucible.php` and exit — the one sanctioned XML read |
+| `crucible migrate-names` | List each declared foreign name in the project's own files as the Crucible class to import (D-200); `--auto-fix` writes them, `--revert` undoes |
 | `crucible flakes [--rounds N]` | Hunt order-dependent tests with seeded random rounds |
 | `crucible phpstan-init` | Wire Crucible's PHPStan extension into `phpstan.neon` |
 | `crucible doctor` | Check the project's PHPUnit/PHPStan/Laravel migration state |
@@ -499,8 +500,8 @@ holds each test's outcome history and last duration.
 
 | Option | What it does |
 |---|---|
-| `--auto-fix` | With `crucible compat-check`: apply known-safe rewrites without asking |
-| `--revert` | With `crucible compat-check`: undo fixes applied by a previous `--auto-fix` run |
+| `--auto-fix` | With `crucible compat-check`: apply known-safe rewrites without asking. With `crucible migrate-names`: write the listed rewrites |
+| `--revert` | With `crucible compat-check` or `crucible migrate-names`: undo fixes applied by a previous `--auto-fix` run |
 
 ### PHPUnit spellings
 

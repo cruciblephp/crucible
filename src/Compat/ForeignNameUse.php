@@ -20,6 +20,9 @@ use function is_string;
 use function ltrim;
 use function str_starts_with;
 
+use const T_AS;
+use const T_CURLY_OPEN;
+use const T_DOLLAR_OPEN_CURLY_BRACES;
 use const T_NAME_FULLY_QUALIFIED;
 use const T_NAME_QUALIFIED;
 use const T_NS_SEPARATOR;
@@ -36,24 +39,35 @@ use const T_WHITESPACE;
  * A token scan, nothing executes: an import (`use PHPUnit\Framework\TestCase;`),
  * a qualified reference (`\PHPUnit\Framework\Assert::assertTrue()`), a group
  * import whose prefix holds declared names (`use PHPUnit\Framework\Attributes\{Test}`),
- * and a bare imported name (`use Mockery;`). Strings and comments are not names.
+ * a bare imported name (`use Mockery;`), and a trait used in a class body. Strings
+ * and comments are not names.
  */
 final readonly class ForeignNameUse
 {
     /**
-     * @param non-empty-string                $name   the foreign name as written, without a leading separator
-     * @param ?class-string                   $target the Crucible class the declaration answers it with; null for a group prefix
+     * @param non-empty-string $file
+     * @param non-empty-string $name    the foreign name, without a leading separator
+     * @param ?class-string    $target  the Crucible class the declaration answers it with; null for a group prefix
+     * @param int              $offset  the byte where the name starts, as written
+     * @param non-empty-string $written the name as written, a leading separator included
+     * @param bool             $import  a top-level `use` import, where a name is written unqualified
+     * @param bool             $aliased the import already says `as`, so its short name is the alias
      */
     public function __construct(
         public string $file,
         public int $line,
         public string $name,
         public ?string $target,
+        public int $offset,
+        public string $written,
+        public bool $import,
+        public bool $aliased,
     ) {}
 
     /**
      * Every use of a declared name in the file, in source order.
      *
+     * @param non-empty-string                      $file
      * @param array<non-empty-string, class-string> $declared foreign name => Crucible class
      *
      * @return list<self>
@@ -66,37 +80,67 @@ final readonly class ForeignNameUse
             return [];
         }
 
+        return self::inSource($file, $source, $declared);
+    }
+
+    /**
+     * @param non-empty-string                      $file
+     * @param array<non-empty-string, class-string> $declared
+     *
+     * @return list<self>
+     */
+    public static function inSource(string $file, string $source, array $declared): array
+    {
         $tokens = array_values(PhpToken::tokenize($source));
         $count  = count($tokens);
         $uses   = [];
+        $depth  = 0;
 
         for ($i = 0; $i < $count; $i++) {
             $token = $tokens[$i];
+
+            if ($token->text === '{' || $token->is([T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])) {
+                $depth++;
+
+                continue;
+            }
+
+            if ($token->text === '}') {
+                $depth--;
+
+                continue;
+            }
 
             if (!$token->is([T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_STRING])) {
                 continue;
             }
 
-            $name = ltrim($token->text, '\\');
+            $name    = ltrim($token->text, '\\');
+            $written = $token->text;
 
-            if ($name === '') {
+            if ($name === '' || $written === '') {
                 continue;
             }
+
+            $afterUse = self::previous($tokens, $i)?->is(T_USE) ?? false;
 
             // A bare name is a foreign one only where it is imported:
             // elsewhere it resolves against the file's own namespace.
-            if ($token->is(T_STRING) && !self::afterUse($tokens, $i)) {
+            if ($token->is(T_STRING) && !$afterUse) {
                 continue;
             }
 
+            $import  = $afterUse && $depth === 0;
+            $aliased = $import && (self::next($tokens, $i)?->is(T_AS) ?? false);
+
             if (isset($declared[$name])) {
-                $uses[] = new self($file, $token->line, $name, $declared[$name]);
+                $uses[] = new self($file, $token->line, $name, $declared[$name], $token->pos, $written, $import, $aliased);
 
                 continue;
             }
 
             if (self::opensGroup($tokens, $i) && array_any($declared, static fn(string $target, string $foreign): bool => str_starts_with($foreign, $name . '\\'))) {
-                $uses[] = new self($file, $token->line, $name, null);
+                $uses[] = new self($file, $token->line, $name, null, $token->pos, $written, $import, false);
             }
         }
 
@@ -106,17 +150,31 @@ final readonly class ForeignNameUse
     /**
      * @param list<PhpToken> $tokens
      */
-    private static function afterUse(array $tokens, int $at): bool
+    private static function previous(array $tokens, int $at): ?PhpToken
     {
         for ($i = $at - 1; $i >= 0; $i--) {
-            if ($tokens[$i]->is(T_WHITESPACE)) {
-                continue;
+            if (!$tokens[$i]->is(T_WHITESPACE)) {
+                return $tokens[$i];
             }
-
-            return $tokens[$i]->is(T_USE);
         }
 
-        return false;
+        return null;
+    }
+
+    /**
+     * @param list<PhpToken> $tokens
+     */
+    private static function next(array $tokens, int $at): ?PhpToken
+    {
+        $count = count($tokens);
+
+        for ($i = $at + 1; $i < $count; $i++) {
+            if (!$tokens[$i]->is(T_WHITESPACE)) {
+                return $tokens[$i];
+            }
+        }
+
+        return null;
     }
 
     /**

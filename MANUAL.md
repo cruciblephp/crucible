@@ -953,6 +953,14 @@ with the class to import instead:
   problem tests/Unit/ExampleTest.php:5 names PHPUnit\Framework\TestCase, which ->phpunitCompatibility() answers for vendor code only — import LucianoPereira\Crucible\Framework\TestCase.
 ```
 
+`crucible migrate-names` lists the same uses as the rewrites that fix them, and writes nothing;
+`--auto-fix` writes them, after a full backup of each file, and `--revert` restores them. An
+import keeps the short name your code uses, so nothing below it changes:
+
+```
+  tests/Unit/ExampleTest.php:8  PHPUnit\Framework\ExpectationFailedException → LucianoPereira\Crucible\Assert\AssertionFailedError as ExpectationFailedException
+```
+
 On a Laravel application the package's service provider registers `php artisan test`. The bridge
 mirrors the engine's options — including `--last-failed`, `--profile`, repeated
 `--testsuite`/`--group`, coverage targets and the display/fail-on switches — and appends tokens

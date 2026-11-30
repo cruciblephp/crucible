@@ -19,6 +19,7 @@ use LucianoPereira\Crucible\CLI\Commands\InitCommand;
 use LucianoPereira\Crucible\CLI\Commands\LintInlineCommand;
 use LucianoPereira\Crucible\CLI\Commands\ManualCommand;
 use LucianoPereira\Crucible\CLI\Commands\MigrateConfigCommand;
+use LucianoPereira\Crucible\CLI\Commands\MigrateNamesCommand;
 use LucianoPereira\Crucible\CLI\Commands\MutationCommand;
 use LucianoPereira\Crucible\CLI\Commands\PhpstanInitCommand;
 use LucianoPereira\Crucible\CLI\Commands\RunTestsCommand;
@@ -171,6 +172,10 @@ final class Application
 
         if ($options->migrateConfig) {
             return (new MigrateConfigCommand())->execute($workingDirectory);
+        }
+
+        if ($options->migrateNames) {
+            return (new MigrateNamesCommand())->execute($options, $workingDirectory);
         }
 
         if ($options->phpstanInit) {
@@ -357,6 +362,9 @@ final class Application
             Usage:
               crucible [options] [path ...]     Run the suite, or only the test files and directories given
               crucible migrate-config      Convert phpunit.xml(.dist) to a crucible.php and exit
+              crucible migrate-names       List the declared foreign names in the project's own files, as Crucible's
+                --auto-fix                   Rewrite them
+                --revert                     Undo a previous --auto-fix run
               crucible flakes [--rounds N]  Hunt order-dependent tests via seeded random rounds
               crucible phpstan-init        Wire Crucible's PHPStan extension into phpstan.neon
               crucible doctor              Check a project's PHPUnit/PHPStan/Laravel migration state
