@@ -677,6 +677,15 @@ this proposal was reviewed from: 157 files and 2,199 calls use them (`expect` 1,
   modes; a missing import names the fix as D-200's errors do. The alternative is
   namespaced only, with no globals mode.
 
+### The Pest plugin names
+
+"Foreign names only when declared" names the plugin proxies as claims (`Pest\Laravel\`,
+`Pest\Livewire\`, `Spatie\Snapshots\`) and D-200 does not cover them: `PestBuilder` still
+loads all three files with every pest-dialect file, undeclared, guarded only by
+`function_exists()`. They are Pest's vocabulary, so their shape follows the decision above:
+declared with the functions (`->pestGlobals()` or its namespaced counterpart), or loaded as
+today and said to be.
+
 ### Defaults
 
 Proposed, by D-200's "declared, never inferred": `->phpunitCompatibility()` off
