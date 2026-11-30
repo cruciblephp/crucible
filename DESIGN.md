@@ -8152,3 +8152,31 @@ entry until the owner rules how they are claimed.
 ✓ `DeclaredAnalysisTest` runs PHPStan in a project of its own on a class extending PHPUnit's
 `TestCase`: declaring nothing, `class.notFound`; declaring `phpunit`, clean; with no file,
 clean. Against the bootstrap before this entry the first case analyses clean.
+
+### D-207: a `.pest.php` file declares the Pest vocabulary itself
+
+The proposal left open how Pest's functions are claimed: a line in `crucible.php`
+(`->pestFunctions()`), or namespaced functions. Building D-202 to D-206 showed what either
+would cost, and the owner's "do all" took the recommendation that followed from it.
+
+- **The vocabulary is not Pest's alone.** `test()`, `expect()`, `uses()` are declared by
+  `functions.php` for three dialects: the pest dialect, Crucible's own crucible dialect
+  (D-034, "Pest minus the ceremony") and the inline doctests (`InlineBuilder` asks
+  `PestBuilder::ensureUsable()`). A `crucible.php` line would make Crucible's own dialects
+  need a "foreign" declaration, or gate one vocabulary by which file loaded it first.
+- **The file name is a declaration, not an inference.** D-200 refused claims inferred from
+  the installed packages. A file the project named `*.pest.php` (or `*.crucible.php`, or one
+  holding `@crucible` doctests) says which vocabulary it is written in; nothing is guessed
+  from the environment. The vocabulary loads when such a file is discovered, as it always
+  has.
+- **Coexistence needs no declaration either.** D-203 keeps real Pest's functions out of the
+  process whatever is declared, and the plugins' files load after the vocabulary.
+- **Namespaced functions are not built.** The hold-back gives coexistence with real Pest
+  without them, and they would cost an import in every file (157 on the panel).
+
+So there is no `->pestFunctions()`, and `ForeignNames` stays the two class maps. The Pest
+plugin names (`Pest\Laravel\`, `Pest\Livewire\`, `Spatie\Snapshots\`) are part of the same
+vocabulary and load with it, as D-093 and D-094 built them.
+
+Nothing changes in code with this entry; it closes the proposal's open decision and the
+`functions.php` scan entry D-206 left to it stays as it is.
