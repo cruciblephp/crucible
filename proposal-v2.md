@@ -108,9 +108,8 @@ The project's own code uses Crucible's names:
 - **PHPUnit dialect:** each `PHPUnit\…` import becomes the class the alias map answers,
   `use LucianoPereira\Crucible\Framework\TestCase;` for `PHPUnit\Framework\TestCase`.
   There is no second table.
-- **Pest dialect:** its functions (`it()`, `expect()`, `uses()` …) stay global and are
-  claimed under `->pestFunctions()`, so its files need no rewrite. Discussed, not ruled:
-  see "Foreign names, the run order and analysis" under "Open decisions".
+- **Pest dialect:** its functions (`it()`, `expect()`, `uses()` …) stay global, and a
+  `.pest.php` file declares them itself (D-207), so its files need no rewrite.
 - **The rewrite is a command,** `crucible migrate-names` (D-200): it lists what the doctor
   reports as rewrites and writes nothing; `--auto-fix` writes them after a full-file
   `FixManifest` backup; `--revert` restores them. It rewrites class names.
@@ -641,139 +640,57 @@ Push, wait for CI on that exact commit, then tag. Never rewrite a published tag.
 - **Not a replacement for test files.** Anything that boots an application or needs more
   than one program stays in `tests/`.
 
+## Built: foreign names, the run order and analysis
+
+The owner's review of D-200 on 2026-11-30 gave this shape, and it is built: DESIGN.md D-202 to
+D-207, and `cruciblephp/phpstan-crucible` on its `v2` branch. What follows is the shape; each
+entry holds the measurements.
+
+- **One source.** `crucible.php` is the only place a declaration is written:
+  `->phpunitCompatibility()` and `->mockeryCompatibility()`. Pest's functions need none: a
+  `.pest.php` file declares its vocabulary itself, which the pest, crucible and inline dialects
+  share (D-207).
+- **One rule for every alias map.** A name already loaded refuses the whole map, so nothing is
+  half-aliased; beside an installed Mockery the declaration is refused, and the doctor says so
+  first. One `ForeignNames` case per declaration, asked by every reader (D-202).
+- **Pest held back before boot.** The `crucible` script marks the `files` of Pest's family
+  (pestphp/pest, pestphp/pest-plugin, and every package that requires one of them) as loaded in
+  Composer's guard before the autoloader; the plugins load after Crucible's vocabulary. Proven
+  on Pest 5.3.7 with its Laravel plugin, serial and `--parallel 2`, through plain
+  `vendor/bin/crucible`, where 1.5.0 refused (D-203).
+- **Checks before the tests.** Command gates and checks run right after `run:start`; the
+  existing stop options decide whether a failure ends the run there ("Tests not run: N"). A
+  check that reads what this run's tests produce declares it and runs after them (D-204).
+- **The cache prepared.** A cache another Crucible version wrote is flushed; every run writes
+  `declared-names.json`, the declarations and each one's map, before its checks (D-205).
+- **Analysis follows the declarations.** PHPStan's bootstrap aliases only what that file
+  declares; with no file, D-049's loadability rule stands (D-206).
+- **phpstan-crucible.** Its data paths default to `auto`, Crucible's cache where Crucible is;
+  a missing, unreadable or stale source is one error per analysis, never a silent rule; and
+  `ForeignNameRule` reports a declared foreign name with the class to import and an undeclared
+  one with the line to add. PHPStan refuses an error in a file that does not exist, so a
+  missing source is reported on `composer.json`.
+
+Measured on the panel copy (3,583 tests, `--parallel 4`, one run each): 1.5.0 112.3 s, the v2
+series 120.2 s, every test passing in both. Its 12 checks took about 10 s before the tests
+where they took about 7 s after them in 1.5.0; PHPStan's share was 2.8 s, with its result cache
+invalidated by the new vendor. One run each does not separate the difference from noise.
+
+Not built: a Markdown sample loading no foreign names waits for Markdown tests themselves, and
+the panel's own `PhpstanCheck` declaring that it reads coverage is the panel's change.
+
 ## Open decisions
 
 Each needs the owner's ruling before code; what is known so far is written here, not only
 in a conversation.
 
-### Foreign names, the run order and analysis (discussed with the owner, 2026-11-30)
+### Checks beside the tests
 
-This shape came out of the owner's review on 2026-11-30. It is written down before it is
-ruled; what is still open is at the end.
-
-**One source.** `crucible.php` is the only place a declaration is written, as a method call:
-`->phpunitCompatibility()`, `->mockeryCompatibility()`, and `->pestFunctions()` for Pest's
-functions. It is not `->pestCompatibility()`: D-103 refused that as a mode whose contents
-nobody can audit, and this one claims names only. A generated file holding the declarations
-for the time before boot was considered and is not needed: nothing before boot depends on
-them.
-
-**Pest's names, held back before boot.** Crucible declares its own vocabulary at run time
-(`PestBuilder::ensureUsable()` requires `functions.php`). Real Pest's arrives through
-Composer's `files` before any Crucible code, and PHP has no `function_alias()`. So the
-`crucible` script, before it requires the autoloader, always does the same, whatever is
-declared:
-
-- reads `vendor/composer/installed.json` and finds Pest's family: `pestphp/pest`,
-  `pestphp/pest-plugin`, and every package that requires one of them, at any depth, never the
-  root package;
-- marks each `files` entry of the family as loaded in Composer's own guard, as Rector does for
-  PHPStan's bootstrap (`bin/rector.php`).
-
-Once `crucible.php` is read, declared, Crucible's vocabulary is declared and the held-back
-files load in Composer's order, real Pest's own two function files excepted, so a plugin's
-load-time `expect()->extend()` reaches Crucible's `expect()`. Undeclared, nothing more loads,
-and a pest file's first call is PHP's catchable "Call to undefined function it()", which names
-the line to add as D-200's errors do.
-
-✓ Measured on 2026-11-30, in a scratch project with `pestphp/pest` 5.3.7,
-`pestphp/pest-plugin-laravel` 5.0.1 and this branch:
-
-- The family is `pest`, `pest-plugin`, `pest-plugin-arch`, `-laravel`, `-mutate` and
-  `-profanity`. Four files are held back: Pest's `Functions.php` and `Pest.php`, and the
-  `Autoload.php` of `pest-plugin-arch` and `pest-plugin-laravel`.
-- After the autoloader, none of `test`, `expect`, `arch` and `Pest\Laravel\get` exists.
-- Declared, all four exist; `test()` and `arch()` are Crucible's, and the Laravel plugin's
-  files load without error. Undeclared, `it()` is "Call to undefined function it()".
-- The step costs 2 to 3 ms.
-- `pest-plugin-arch` is a dependency of Pest, not a dependent, and loads before Pest's own
-  files, declaring a global `arch()`. So the family is defined from `pest-plugin` too, not
-  from Pest alone.
-
-Not measured: a suite run through it.
-
-This replaces D-111's prelude by `-d auto_prepend_file`, and its "nothing inside the process
-is early enough": the script is early enough, and workers and `artisan test` start through
-it.
-
-The Pest plugin names (`Pest\Laravel\`, `Pest\Livewire\`, `Spatie\Snapshots\`) follow the same
-declaration: `PestBuilder` loads Crucible's proxies only under `->pestFunctions()`, never
-undeclared as today.
-
-Namespaced functions (`use function Crucible\Pest\{it, expect};`) were the other how. The
-hold-back gives coexistence with real Pest without them, and they would cost an import in
-every file (157 on the panel).
-
-**The alias code.** `PhpUnitCompatibility` and `MockeryCompatibility` do one job by two rules:
-the first refuses when a real PHPUnit class is already loaded, the second skips silently.
-Aliases are made in six places (those two, `RealPhpUnitBootstrap`, `RealPhpUnitHookAttributes`,
-`Stubs/PhpUnitDeclarations` and `phpstan/bootstrap.php`), and the attribute aliases come from a
-directory listing. The shape: one `ForeignNames` enum with the cases `phpunit`, `mockery` and
-`pest-functions`, each giving its map and its kind (classes or functions), the case's value
-being the name used in the docs and messages, as `Quirk` does (D-103); one installer with one
-rule; and every reader asks it: the script, `ProcessSetup`, `UndeclaredName`, the doctor,
-`migrate-names`, the `Aliased:` line, the stubs and the PHPStan bootstrap.
-
-**The run, in order.** Each step's input is written by an earlier step of the same run.
-
-1. Before the autoloader: Pest's family held back.
-2. The autoloader, then `crucible.php`, once.
-3. Prepare:
-   - A cache whose `manifest.json` names another Crucible version is flushed. Today the
-     manifest records its writer (`CacheManifest`) and nothing reads it: the panel's cache
-     was written by 1.4.6 and is read by 1.5.0.
-   - The declared names are written to the cache as data, specified in
-     `spec/cache-formats.md`, and the manifest is updated.
-4. Static checks: PHPStan, eslint, duplication, a page's structure and the type check of its
-   `php` samples (`lint-inline`), and under `--docs --check` the pages' fingerprints. This
-   reverses D-072's "checks after tests" for static checks, and needs its own entry.
-5. A static failure is a failure under the existing stop options. With `->stopOnFailure()`
-   or `->stopOnDefect()` (or their flags) the run stops here, reported, exit 1; with neither
-   it goes to the end. No new option.
-6. Discovery and the tests.
-7. What reads the tests' output: the Vitest fold-in, the type tests, `--docs --check`'s
-   outcomes, and a check that reads coverage in a run that produces it.
-8. The report: static findings and test results together, exit 1 if either failed.
-
-A check declares what it reads, and the run orders by it, as build tools do. A check that
-reads coverage runs at step 7 in a run that produces coverage (`--coverage`), and at step 4
-otherwise, on the last coverage. Missing coverage is loud there, naming `crucible --coverage`,
-and that command is the run that does not wait for it, so no run deadlocks.
-
-A Markdown sample loads no foreign names, whatever is declared: a reader's copy has no
-aliases. The doctor's check, and the analysis rule below, scan `php` blocks for them.
-
-**Analysis.** Crucible's extension (`phpstan/bootstrap.php`) reads the declared names from the
-cache and aliases only those, instead of D-049's "alias what is not loadable", so analysis
-fails where the run would. `functions.php`, a fixed `scanFiles` entry today, would load from
-the bootstrap under the declaration; whether PHPStan treats the two the same is not verified.
-
-`cruciblephp/phpstan-crucible` keeps its own rule: it reads Crucible's data and never runs
-Crucible's code. What changes there:
-
-- **Its data rules turn on by themselves** when `installed.json` lists `cruciblephp/crucible`,
-  reading `.crucible.cache`, as Rector's `withComposerBased()` reads the installed packages.
-  An explicit path overrides, and `path: null` turns a rule off. Without Crucible installed
-  they stay off. On the panel both are off today: `phpstan.neon` includes the plugin and sets
-  no path.
-- **Loud instead of silent.** A missing data file, an unreadable one, one of an unknown format
-  version, and files changed since the coverage was written are each an error naming the fix.
-  Today each is silent (`CoverageSource`, `ObservedTypes`).
-- **Two rules read the declared names:** a declared foreign name used in the project's own
-  files, with the Crucible class to import (the doctor's `ForeignNameUse`); and a foreign name
-  used while its declaration is off, with the line to add.
-- Not verified: that PHPStan reports an error anchored to a data file it does not analyse.
-
-**Defaults.** Off: `->phpunitCompatibility()` (`migrate-config` writes it),
-`->mockeryCompatibility()` and `->pestFunctions()`. The hold-back step is always on: it only
-keeps real Pest's functions out of Crucible's own process, where they would be a fatal anyway.
-
-Still open:
-
-- When a real package's class is already loaded: refuse, PHPUnit's way, or skip, Mockery's.
-  This proposal's pick is refuse, because a silent skip is what D-200 refuses.
-- Whether static checks finish before the tests start, or run beside them and cancel the tests
-  a failure reaches. PHPStan's time on the panel, warm, decides it; not measured.
+D-204 runs checks before the tests, one after another. On the panel copy its 12 checks took
+about 10 s of a 120 s run, the longest 2.8 s (PHPStan). Running them at the same time as each
+other, or beside the tests and cancelling what a failure reaches, would save up to that 10 s
+on a green run; it costs CPU the tests' workers use, and a cancelled test half-run. One run
+measured it; to decide: whether to build either, after several runs separate it from noise.
 
 ### The namespace
 
