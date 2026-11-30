@@ -20,6 +20,13 @@ $oracle   = $argv[1] ?? '';
 $crucible = $argv[2] ?? '';
 $token    = $argv[3] ?? '';
 
+// Each case is what its arguments say, whatever process started it: under
+// `--parallel` the worker running the test exports a token (D-028), and this
+// child inherits it, so a "sequential" boot saw one and armed the flag.
+unset($_SERVER['TEST_TOKEN'], $_SERVER['LARAVEL_PARALLEL_TESTING'], $_ENV['TEST_TOKEN'], $_ENV['LARAVEL_PARALLEL_TESTING']);
+putenv('TEST_TOKEN');
+putenv('LARAVEL_PARALLEL_TESTING');
+
 // Set before boot: the provider reads it during boot(), which is the
 // moment a parallel worker would already have it exported.
 if ($token !== '') {
