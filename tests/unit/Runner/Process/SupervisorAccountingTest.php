@@ -35,6 +35,9 @@ use LucianoPereira\Crucible\Test\TestId;
 
 use function dirname;
 use function file_put_contents;
+use function fopen;
+use function rewind;
+use function stream_get_contents;
 use function sys_get_temp_dir;
 use function tempnam;
 use function unlink;
@@ -102,6 +105,11 @@ final class SupervisorAccountingTest extends TestCase
                 ],
             );
 
+            // The warning is what this test is about, so it is read here, not
+            // left on the stderr of the run that runs this test.
+            $diagnostics = fopen('php://memory', 'w+');
+            self::assertIsResource($diagnostics);
+
             $summary = (new Supervisor(
                 emitter: $emitter,
                 inProcessRunner: new TestRunner($emitter),
@@ -112,9 +120,16 @@ final class SupervisorAccountingTest extends TestCase
                 workingDirectory: new WorkingDirectory(dirname(__DIR__, 4)),
                 parallel: 2,
                 fullSuite: true,
+                diagnostics: $diagnostics,
             ))->run([$group]);
 
             self::assertSame(1, $summary->passed);
+
+            rewind($diagnostics);
+            self::assertSame(
+                'Worker started tests/ForeignTest.php::foreign, which its unit did not expect; ignored.' . PHP_EOL,
+                stream_get_contents($diagnostics),
+            );
 
             $starts   = [];
             $complete = null;
