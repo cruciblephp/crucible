@@ -33,6 +33,31 @@ final class InlineDialectTest extends TestCase
 {
     private const string FIXTURES = 'tests/unit/Dialect/Fixtures';
 
+    /** D-201: a check or doctest is located at the declaration it sits on, the keyword line, not its attributes'. */
+    public function testEachInlineTestIsLocatedAtItsDeclaration(): void
+    {
+        $lines = [];
+
+        foreach ($this->build('Inline/Temperature.php')->tests as $definition) {
+            $lines[$definition->id->name . '#' . $definition->id->dataset] = $definition->line;
+        }
+
+        self::assertSame([
+            'Temperature#crucible 1'                  => 26,
+            'Temperature::toFahrenheit#check 1'       => 40,
+            'Temperature::toFahrenheit#boiling point' => 40,
+            'Temperature::toFahrenheit#check 3'       => 40,
+            'Temperature::assertPhysical#check 1'     => 47,
+            'Temperature::assertPhysical#check 2'     => 47,
+            'Temperature::feels#check 1'              => 61,
+            'Temperature::feels#crucible 1'           => 61,
+            'Temperature::feels#crucible 2'           => 61,
+            'Temperature::whisper#check 1'            => 73,
+            'shoutForInlineFixture#check 1'           => 82,
+            'shoutForInlineFixture#check 2'           => 82,
+        ], $lines);
+    }
+
     public function testOneSourceFileYieldsChecksAndDoctestsInDeclarationOrder(): void
     {
         $group = $this->build('Inline/Temperature.php');

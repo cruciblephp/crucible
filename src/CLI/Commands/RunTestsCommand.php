@@ -101,6 +101,7 @@ use LucianoPereira\Crucible\Runner\RunnerOptions;
 use LucianoPereira\Crucible\Runner\Scheduler;
 use LucianoPereira\Crucible\Runner\Shard;
 use LucianoPereira\Crucible\Runner\TestDiscoverer;
+use LucianoPereira\Crucible\Runner\TestLocation;
 use LucianoPereira\Crucible\Runner\TestRecordLog;
 use LucianoPereira\Crucible\Runner\TestRunner;
 use LucianoPereira\Crucible\Runner\TestSelection;
@@ -167,6 +168,8 @@ use function unlink;
 
 use const DIRECTORY_SEPARATOR;
 use const JSON_THROW_ON_ERROR;
+use const JSON_UNESCAPED_SLASHES;
+use const JSON_UNESCAPED_UNICODE;
 use const PHP_EOL;
 use const STDERR;
 use const STDIN;
@@ -550,9 +553,13 @@ final class RunTestsCommand
             }
         }
 
+        // A path with a line names the test at that line (D-201); everything
+        // below sees the plain file, and the selection narrows to the line.
+        [$paths, $locations] = TestLocation::split($options->paths, $workingDirectory);
+
         // ✓ PHPUnit 13.4.3: a path that is neither a file nor a directory
         // stops the run before anything runs, exit 2 (D-152).
-        foreach ($options->paths as $path) {
+        foreach ($paths as $path) {
             $absolute = $workingDirectory->absolute($path);
 
             if (!is_file($absolute) && !is_dir($absolute)) {
@@ -578,14 +585,14 @@ final class RunTestsCommand
         $workerDiscovery = UnitDependencies::full();
         $observe         = ($options->parallel ?? 1) > 1 || $options->processIsolation;
 
-        $discover = static function () use ($configuration, $workingDirectory, $options, $observe, &$workerDiscovery): array {
+        $discover = static function () use ($configuration, $workingDirectory, $options, $paths, $observe, &$workerDiscovery): array {
             $discover = static fn(): array => (new TestDiscoverer())->discover(
                 $configuration,
                 $workingDirectory,
                 $options->testsuite,
                 $options->excludeTestsuite,
                 $options->testSuffixes,
-                $options->paths,
+                $paths,
             );
 
             if (!$observe) {
@@ -667,7 +674,8 @@ final class RunTestsCommand
         // printed here, the line would be covered by the frame that opens
         // a moment later and left under the report as though it were part
         // of the run's output.
-        if (!$options->noOutput && !in_array('configuration', $declared, true)) {
+        // The JSON listing is read by a program: stdout is the document alone (D-201).
+        if (!$options->noOutput && !in_array('configuration', $declared, true) && $options->list !== 'tests-json') {
             $aliased = $this->aliasedNames($configuration);
 
             CliOutput::line(sprintf('Configuration: %s', $loaded->path) . ($aliased === null ? '' : PHP_EOL . $aliased) . PHP_EOL);
@@ -964,6 +972,16 @@ final class RunTestsCommand
             }
 
             $groups = $this->lastFailedGroups($groups, $cache);
+        }
+
+        $groups = TestLocation::select($groups, $locations);
+
+        // A located path that selects nothing named a test that is not
+        // there: the run could not proceed, like a path that does not exist.
+        if (is_string($groups)) {
+            CliOutput::line($groups);
+
+            return 2;
         }
 
         // Listing answers a question about the suite rather than running
@@ -1299,7 +1317,7 @@ final class RunTestsCommand
                 includePaths: $options->includePaths,
                 processIsolation: $options->processIsolation,
                 dependencyValues: $dependencyValues,
-                paths: $options->paths,
+                paths: $paths,
                 noExtensions: $options->noExtensions,
                 stopOn: $runnerOptions->stopOn(),
                 fullDiscovery: $workerDiscovery->fullDiscovery,
@@ -2381,6 +2399,29 @@ final class RunTestsCommand
             }
 
             print '</tests>' . PHP_EOL;
+
+            return;
+        }
+
+        // For an editor (D-201): every selected test with where it is
+        // declared, one versioned document. As on the event stream (D-009),
+        // a field with no value is omitted, never null.
+        if ($what === 'tests-json') {
+            $tests = [];
+
+            foreach ($groups as $group) {
+                foreach ($group->tests as $test) {
+                    $tests[] = [
+                        'id'   => $test->id->toString(),
+                        'file' => $test->id->file,
+                        'name' => $test->id->name,
+                        ...($test->id->dataset === null ? [] : ['dataset' => $test->id->dataset]),
+                        ...($test->line === null ? [] : ['line' => $test->line]),
+                    ];
+                }
+            }
+
+            print json_encode(['version' => 1, 'tests' => $tests], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . PHP_EOL;
 
             return;
         }

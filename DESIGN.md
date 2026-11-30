@@ -7955,3 +7955,44 @@ exact rewritten text of a file with an import, a renamed import, a group import,
 call, a comment and a string; the result passes `php -l`, the doctor then reports nothing,
 and `--revert` restores the file byte for byte; a kept `as`, a trait in a class body written
 fully qualified, a group with no one namespace left for a hand edit, and nothing declared.
+
+### D-201: a test carries its line; the listing speaks JSON; a line runs its test
+
+v2's core interfaces (proposal-v2.md, "Editors"), what an editor client needs from the engine
+and nothing more: where each test is, a listing a program can parse, and a way to run the
+test at a cursor. The clients themselves are separate packages.
+
+- **Location, not identity.** `TestDefinition` gains `line`: the line in the id's file where
+  the test is declared. The id stays D-010's `path::name`, so a moved test moves no shard
+  and no cache key. ✓ Measured: `getStartLine()` gives the `function` keyword's line, not its
+  attributes' (`testA` with two `#[Group]` lines above it is 32, the function line).
+  - PHPUnit dialect: the method's line; every data set row shares it.
+  - Pest: the closure's first line, the `it()`/`test()` call's in the usual shape; every row
+    shares it; a body-less call has none.
+  - Inline: the declaration a `#[Check]` or `@crucible` sits on, a class's for a class
+    doctest.
+  Vitest, type tests, Markdown samples and orchestrated suites are not here: they are not
+  PHP groups, and each gets its location from its own decision.
+- **`--list-tests-json`.** Beside `--list-tests-xml`, the same selection as one versioned
+  document, `{"version":1,"tests":[{"id","file","name","dataset","line"}]}`; as on the event
+  stream (D-009), a field with no value is omitted, never null. stdout is the document
+  alone: no banner, no configuration line, as `completion` already prints none.
+  `--list-tests` and `--list-tests-xml` are unchanged, held by `conformance:cli` (D-135).
+- **A path with a line.** `crucible tests/Unit/FooTest.php:42` runs, in that file, the tests
+  declared on the last test line at or above 42: the test the cursor is in, every data set
+  row with it. A path is a location only when it does not exist as given and the part before
+  `:N` is a file. The rest of the run sees the plain file (discovery, the workers'
+  manifest), and the selection narrows after every other selector, so a listing narrows too.
+  A line above the file's first test selects nothing and stops the run, exit 2, as a path
+  that does not exist does (D-152). Running by id already exists (`--run-test-id`,
+  `--test-id-filter-file`).
+
+Not built, and why: the line as a field on `test:start`. The listing maps every id to its
+line already, so a client that holds the listing has the line of every event; adding it to
+the stream changes D-009's byte-exact golden and the worker protocol for no new fact.
+
+✓ `ListingTest` pins the JSON document for the listing fixture, line by line, parsed from
+raw stdout; a line inside a test and on its declaration both select it; a line in a data-set
+test selects all its rows; a line above the first test exits 2 with the line named.
+`InlineDialectTest` pins the line of every check and doctest in the inline fixture,
+`PestLocationTest` a plain test, a data-set test, a nested `describe()` and a body-less call.

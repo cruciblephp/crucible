@@ -30,6 +30,7 @@ use LucianoPereira\Crucible\Framework\IncompleteTestError;
 use LucianoPereira\Crucible\Framework\SkippedTestError;
 use LucianoPereira\Crucible\Framework\TestCase;
 use LucianoPereira\Crucible\Metadata\MetadataCollection;
+use LucianoPereira\Crucible\Test\SourceLine;
 use LucianoPereira\Crucible\Test\TestDefinition;
 use LucianoPereira\Crucible\Test\TestGroup;
 use LucianoPereira\Crucible\Test\TestId;
@@ -170,6 +171,11 @@ final readonly class PestBuilder
                 ...($call->expectedOutcome instanceof ExpectedOutcome ? [$call->expectedOutcome] : []),
             );
 
+            // Where the test is declared (D-201): its closure's first line,
+            // which is the it()/test() call's in the usual shape. A
+            // body-less call has no closure to read it from.
+            $line = $call->test instanceof Closure ? SourceLine::of((new ReflectionFunction($call->test))->getStartLine()) : null;
+
             // A dataset that throws while it is built fails its own test,
             // not the run: real Pest reports the test and runs the rest of
             // the suite. An uncaught throw here was a fatal for everything.
@@ -183,6 +189,7 @@ final readonly class PestBuilder
                     },
                     $metadata,
                     $call->dependsOn,
+                    line: $line,
                 );
 
                 continue;
@@ -200,6 +207,7 @@ final readonly class PestBuilder
                     $this->definition($call, $arguments, $state, $class, $snapshotsDirectory, $testFileBasename, $id->dataset),
                     $metadata,
                     $call->dependsOn,
+                    line: $line,
                 );
             }
         }

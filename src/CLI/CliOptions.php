@@ -61,7 +61,7 @@ final readonly class CliOptions
         '--update-snapshots', '-u',
         '--todos', '--no-wip', '--debug', '--profile', '--dirty', '--last-failed',
         '--list-tests', '--list-groups', '--list-suites', '--list-test-files',
-        '--list-test-ids', '--list-tests-xml',
+        '--list-test-ids', '--list-tests-xml', '--list-tests-json',
         '--auto-fix', '--revert', '--doctor',
         '--preview', '--json',
         '--no-logging', '--no-extensions', '--no-configuration',
@@ -182,7 +182,7 @@ final readonly class CliOptions
      * @param list<non-empty-string>  $uses             the spec's --uses: the same, over the Uses* attributes
      * @param list<non-empty-string>  $requiresPhpExtension the spec's --requires-php-extension
      * @param list<non-empty-string>  $runTestIds       the spec's --run-test-id, accumulated
-     * @param ?non-empty-string       $list             what to list instead of running: tests|groups|suites|test-files|test-ids|tests-xml
+     * @param ?non-empty-string       $list             what to list instead of running: tests|groups|suites|test-files|test-ids|tests-xml|tests-json
      * @param list<non-empty-string>  $includePaths     the spec's --include-path, prepended to PHP's include_path
      * @param ?non-empty-string       $atLeastVersion   the spec's --atleast-version: exit 0 only if the running version is at least this
      * @param ?int<1, max>            $columns          the spec's --columns; "max" resolves to a fixed wide value
@@ -739,7 +739,7 @@ final readonly class CliOptions
         // the command would have to re-derive an order for.
         $list = null;
 
-        foreach (['tests', 'groups', 'suites', 'test-files', 'test-ids', 'tests-xml'] as $what) {
+        foreach (['tests', 'groups', 'suites', 'test-files', 'test-ids', 'tests-xml', 'tests-json'] as $what) {
             if (isset($flags['--list-' . $what])) {
                 if ($list !== null) {
                     return sprintf('Options --list-%s and --list-%s are mutually exclusive.', $list, $what);

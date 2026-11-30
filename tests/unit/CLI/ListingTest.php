@@ -17,6 +17,7 @@ use function escapeshellarg;
 use function exec;
 use function file_get_contents;
 use function implode;
+use function json_decode;
 use function realpath;
 use function sprintf;
 use function str_starts_with;
@@ -24,6 +25,7 @@ use function sys_get_temp_dir;
 use function tempnam;
 use function unlink;
 
+use const JSON_THROW_ON_ERROR;
 use const PHP_BINARY;
 
 /**
@@ -88,6 +90,70 @@ final class ListingTest extends TestCase
             ['Available test files:', ' - ' . realpath(self::FIXTURE) . '/tests/ListedTest.php'],
             $this->crucible('--list-test-files'),
         );
+    }
+
+    /**
+     * D-201: stdout is the document alone, each test with the line its method
+     * is declared on (the function line, not its attributes'); data set rows
+     * share their test's line.
+     */
+    public function testTheJsonListingIsOneDocumentWithEachTestsLine(): void
+    {
+        [$exit, $stdout] = $this->raw('--list-tests-json');
+
+        self::assertSame(0, $exit, $stdout);
+        self::assertSame(
+            [
+                'version' => 1,
+                'tests'   => [
+                    ['id' => 'tests/ListedTest.php::testA', 'file' => 'tests/ListedTest.php', 'name' => 'testA', 'line' => 32],
+                    ['id' => 'tests/ListedTest.php::testFails', 'file' => 'tests/ListedTest.php', 'name' => 'testFails', 'line' => 38],
+                    ['id' => 'tests/ListedTest.php::testIsRisky', 'file' => 'tests/ListedTest.php', 'name' => 'testIsRisky', 'line' => 43],
+                    ['id' => 'tests/ListedTest.php::testRows#first', 'file' => 'tests/ListedTest.php', 'name' => 'testRows', 'dataset' => 'first', 'line' => 46],
+                    ['id' => 'tests/ListedTest.php::testRows#0', 'file' => 'tests/ListedTest.php', 'name' => 'testRows', 'dataset' => '0', 'line' => 46],
+                    ['id' => 'tests/ListedTest.php::testRows#1', 'file' => 'tests/ListedTest.php', 'name' => 'testRows', 'dataset' => '1', 'line' => 46],
+                    ['id' => 'tests/ListedTest.php::testWith#0', 'file' => 'tests/ListedTest.php', 'name' => 'testWith', 'dataset' => '0', 'line' => 54],
+                    ['id' => 'tests/ListedTest.php::testWith#named', 'file' => 'tests/ListedTest.php', 'name' => 'testWith', 'dataset' => 'named', 'line' => 54],
+                    ['id' => 'tests/ListedTest.php::testWith#1', 'file' => 'tests/ListedTest.php', 'name' => 'testWith', 'dataset' => '1', 'line' => 54],
+                ],
+            ],
+            json_decode($stdout, true, flags: JSON_THROW_ON_ERROR),
+        );
+    }
+
+    /** D-201: a line anywhere in a test selects it, with every row of its data set. */
+    public function testALineSelectsTheTestItIsIn(): void
+    {
+        self::assertSame(['tests/ListedTest.php::testA'], $this->crucible('--list-test-ids tests/ListedTest.php:32'));
+        self::assertSame(['tests/ListedTest.php::testA'], $this->crucible('--list-test-ids tests/ListedTest.php:35'));
+        self::assertSame(
+            ['tests/ListedTest.php::testRows#first', 'tests/ListedTest.php::testRows#0', 'tests/ListedTest.php::testRows#1'],
+            $this->crucible('--list-test-ids tests/ListedTest.php:48'),
+        );
+    }
+
+    public function testALineAboveTheFirstTestStopsTheRun(): void
+    {
+        [$exit, $stdout] = $this->raw('tests/ListedTest.php:5');
+
+        self::assertSame(2, $exit, $stdout);
+        self::assertStringContainsString('No test is declared at or above line 5 of tests/ListedTest.php.', $stdout);
+    }
+
+    /**
+     * @return array{int, string} the exit code and stdout as written
+     */
+    private function raw(string $arguments): array
+    {
+        exec(sprintf(
+            'cd %s && %s %s --do-not-cache-result %s 2>/dev/null',
+            escapeshellarg(self::FIXTURE),
+            escapeshellarg(PHP_BINARY),
+            escapeshellarg(dirname(__DIR__, 3) . '/crucible'),
+            $arguments,
+        ), $output, $exit);
+
+        return [$exit, implode("\n", $output)];
     }
 
     public function testTheTestdoxFileIsPhpUnitsForTheSameClass(): void

@@ -21,6 +21,7 @@ use LucianoPereira\Crucible\Generated\GeneratedCode;
 use LucianoPereira\Crucible\Generated\GeneratedCodeException;
 use LucianoPereira\Crucible\Metadata\MetadataCollection;
 use LucianoPereira\Crucible\Mutation\MutationAutoloader;
+use LucianoPereira\Crucible\Test\SourceLine;
 use LucianoPereira\Crucible\Test\TestDefinition;
 use LucianoPereira\Crucible\Test\TestGroup;
 use LucianoPereira\Crucible\Test\TestId;
@@ -121,7 +122,7 @@ final readonly class InlineBuilder
 
             $definitions = [
                 ...$definitions,
-                ...$this->doctests($reflection->getDocComment(), $reflection->getShortName(), $reflection->getNamespaceName(), $classGroups, $relative),
+                ...$this->doctests($reflection->getDocComment(), $reflection->getShortName(), $reflection->getNamespaceName(), $classGroups, $relative, SourceLine::of($reflection->getStartLine())),
             ];
 
             foreach ($reflection->getMethods() as $method) {
@@ -135,7 +136,7 @@ final readonly class InlineBuilder
                 $definitions = [
                     ...$definitions,
                     ...$this->checks($method, $reflection, $name, $groups, $relative),
-                    ...$this->doctests($method->getDocComment(), $name, $reflection->getNamespaceName(), $groups, $relative),
+                    ...$this->doctests($method->getDocComment(), $name, $reflection->getNamespaceName(), $groups, $relative, SourceLine::of($method->getStartLine())),
                 ];
             }
         }
@@ -151,7 +152,7 @@ final readonly class InlineBuilder
             $definitions = [
                 ...$definitions,
                 ...$this->checks($function, null, $name, $groups, $relative),
-                ...$this->doctests($function->getDocComment(), $name, $function->getNamespaceName(), $groups, $relative),
+                ...$this->doctests($function->getDocComment(), $name, $function->getNamespaceName(), $groups, $relative, SourceLine::of($function->getStartLine())),
             ];
         }
 
@@ -236,6 +237,7 @@ final readonly class InlineBuilder
                     return $result;
                 },
                 $metadata,
+                line: SourceLine::of($target->getStartLine()),
             );
         }
 
@@ -303,9 +305,10 @@ final readonly class InlineBuilder
      * @param non-empty-string  $name
      * @param list<Group>       $groups
      * @param non-empty-string  $relative
+     * @param ?int              $line     the documented declaration's first line (D-201)
      * @return list<TestDefinition>
      */
-    private function doctests(string|false $docComment, string $name, string $namespace, array $groups, string $relative): array
+    private function doctests(string|false $docComment, string $name, string $namespace, array $groups, string $relative, ?int $line): array
     {
         $expressions = $this->expressionsIn($docComment);
 
@@ -325,6 +328,7 @@ final readonly class InlineBuilder
                 new TestId($relative, $name, 'crucible ' . ($index + 1)),
                 static fn(array $dependencyValues): mixed => $closure(),
                 $metadata,
+                line: $line,
             );
         }
 

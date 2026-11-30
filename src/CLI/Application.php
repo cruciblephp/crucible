@@ -302,6 +302,12 @@ final class Application
             return false;
         }
 
+        // The same for the JSON listing (D-201): an editor parses stdout
+        // as one document, and a banner line ahead of it is not JSON.
+        if ($options->list === 'tests-json') {
+            return false;
+        }
+
         // --version is the banner, whatever view a run would have used.
         if ($options->version) {
             return true;
@@ -498,6 +504,7 @@ final class Application
               --list-test-ids           List their ids, ready to feed back to --run-test-id
               --list-tests              List the selected tests instead of running them
               --list-tests-xml          List the selected tests as XML
+              --list-tests-json         List the selected tests as JSON, each with the line it is declared on
               --version                 Print version information and exit
               -h, --help                Print this help and exit
 

@@ -12,7 +12,9 @@ crucible [options] [path ...]
 
 A path, a test file or a directory, runs instead of the configured suites, as PHPUnit's does:
 `crucible tests/Unit/UserTest.php`, `crucible tests/Unit tests/Feature`. A path that does not exist
-stops the run with exit 2. Unknown options are errors, never ignored. A CLI option always beats the same setting in
+stops the run with exit 2. A file with a line, `crucible tests/Unit/UserTest.php:42`, runs the test
+declared on the last test line at or above 42 — the one an editor's cursor is in — with every row
+of its data set; a line above the file's first test stops the run with exit 2. Unknown options are errors, never ignored. A CLI option always beats the same setting in
 `crucible.php`.
 
 ---
@@ -128,6 +130,7 @@ says: the dialect is chosen per file, not per suite.
 | `--list-groups` | The groups they belong to |
 | `--list-suites` | The configured test suites |
 | `--list-tests-xml` | The selected tests as XML |
+| `--list-tests-json` | The selected tests as one JSON document, each with its id, file, name, data set and the line it is declared on |
 
 Listing happens after selection, so `--list-tests --group slow` lists what
 `--group slow` would run. Two listing options together are an error rather than a

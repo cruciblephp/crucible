@@ -29,6 +29,7 @@ use LucianoPereira\Crucible\Exceptions\ConfigurationException;
 use LucianoPereira\Crucible\Framework\HookPlanner;
 use LucianoPereira\Crucible\Framework\TestCase;
 use LucianoPereira\Crucible\Metadata\MetadataParser;
+use LucianoPereira\Crucible\Test\SourceLine;
 use LucianoPereira\Crucible\Test\TestDefinition;
 use LucianoPereira\Crucible\Test\TestGroup;
 use LucianoPereira\Crucible\Test\TestId;
@@ -129,6 +130,7 @@ final readonly class TestBuilder
                     // attribute without reconstructing the class from
                     // the file path.
                     $className,
+                    SourceLine::of($method->getStartLine()),
                 );
             }
         }

@@ -33,6 +33,11 @@ final readonly class TestDefinition
      *                                            test, when the declaring dialect has
      *                                            one — a phpunit-dialect TestCase; null
      *                                            for pest closures and inline checks
+     * @param int|null                    $line  where in the id's file the test is
+     *                                            declared (D-201): the method, the
+     *                                            closure, the checked function. Location,
+     *                                            not identity: the id stays D-010's.
+     *                                            Null when the dialect cannot say.
      */
     public function __construct(
         public TestId $id,
@@ -40,5 +45,6 @@ final readonly class TestDefinition
         public MetadataCollection $metadata,
         public array $dependencies = [],
         public ?string $class = null,
+        public ?int $line = null,
     ) {}
 }
