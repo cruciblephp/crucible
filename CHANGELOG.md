@@ -2,6 +2,19 @@
 
 Every release, as it ships. RELEASE.md is the full record of what shipped, each entry traced to its decision record.
 
+## v1.5.1 — 2026-11-30
+
+The first maintenance release: the fixes carried back from the v2 work. No new features.
+
+- Fixed `arch()->expect([...])` and `->ignoring([...])` to take a list, as Pest documents; a list was a TypeError that ended the run at discovery
+- Fixed `visit()` to honor `CRUCIBLE_PLAYWRIGHT_ROOT`, as ORACLES.md says, so the browser tier runs against an install the variable names
+- Fixed the Passed tree folding away entirely when every top-level directory fell under the floor
+- Fixed `crucible doctor` reporting `vendor/bin/crucible` missing in Crucible's own checkout, which runs through `./crucible`
+- Gave the supervisor an optional diagnostics stream, so a warning its test provokes stays out of the run's progress output
+- Fixed the Laravel bridge fixture inheriting `--parallel`'s `TEST_TOKEN` and `LARAVEL_PARALLEL_TESTING`, so its sequential case boots without a token
+- Normalized the banner's version in the CLI conformance snapshots, which were recorded at 1.3.2 and failed on every later version
+- Fixed a transport test that read its worker before the child wrote and closed the pipes while it was starting; test only, the transport is unchanged
+
 ## v1.5.0 — 2026-11-26
 
 Thanks to Thomas (lekoala) for the #31 PHPUnit 14 comparison.

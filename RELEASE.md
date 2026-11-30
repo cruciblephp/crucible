@@ -1,6 +1,6 @@
 # Crucible PHP — Released capability
 
-_As of 2026-11-26 (D-001..D-199, 1.5.0). Every entry traces to a `DESIGN.md` decision
+_As of 2026-11-30 (D-001..D-199, 1.5.1). Every entry traces to a `DESIGN.md` decision
 record (D-0xx), written before merge. This file is the record of what **shipped** — which is
 now everything that was scoped; `DESIGN.md` holds the reasoning._
 
@@ -11,6 +11,36 @@ copied from it or from any other project. Sole copyright over every line is a pr
 invariant.
 
 ---
+
+## v1.5.1 — 2026-11-30
+
+The first maintenance release: the fixes carried back from the v2 work. No new features.
+
+- **Pest's arch lists are accepted.** `arch()->expect(['App\Models', 'App\Http'])` and
+  `->ignoring([...])` took strings only, so a list was a TypeError that ended the run at
+  discovery. Measured on pestphp/pest 5.3.7 with a `.pest.php` file through `vendor/bin/crucible`;
+  a list now counts as its names.
+- **The browser tier honors `CRUCIBLE_PLAYWRIGHT_ROOT`.** ORACLES.md says the variable points at
+  an install already on the machine, and every browser helper reads it; `visit()` took its root
+  from `crucible.php` alone, so with the variable set its tests still skipped. Both now read the
+  variable first. With it set they run and pass on real Chromium; without it they skip by name.
+- **The Passed tree cannot fold away.** A tree whose every top-level directory fell under 1ms and
+  0.1% of the run folded into one "more directories" line, leaving no tree. A fold of everything
+  is no tail, so it now stays visible.
+- **`crucible doctor` knows its own checkout.** When `composer.json` names `cruciblephp/crucible`
+  and `./crucible` exists, it no longer reports `vendor/bin/crucible` missing.
+- **A supervisor warning stays out of the run.** The supervisor takes an optional diagnostics
+  stream, STDERR by default; the test that provokes its unexpected-worker warning reads it from a
+  buffer instead of the run's progress output.
+- **The Laravel bridge fixture boots each case on its own variables.** Under `--parallel` the
+  inherited `TEST_TOKEN` armed the oracle's parallel mode in the sequential case; the fixture now
+  clears `TEST_TOKEN` and `LARAVEL_PARALLEL_TESTING` first.
+- **The CLI snapshots no longer pin the banner's version.** They were recorded at 1.3.2, so every
+  case failed on 1.5.0 for that line alone; the version is normalized like durations and paths
+  (D-135), and the snapshots re-recorded with only the banner line changed.
+- **A transport test no longer races its worker.** It read before the child wrote, then closed the
+  pipes while the child was starting; it now reads until the worker has exited and its bytes are
+  in. Test only; the transport is unchanged.
 
 ## v1.5.0 — 2026-11-26
 

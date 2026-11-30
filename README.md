@@ -9,7 +9,9 @@ suites, engineered like the best runners of other ecosystems.**
 
 ## Versioning and the v2 proposal
 
-**v1 is in maintenance: bug fixes only.** No new features land on the 1.x line.
+**v1 is in maintenance: bug fixes only.** The `v1` branch (also published as `1.x`) carries the
+maintenance releases; `main` carries the v2 work, which ships as pre-releases until 2.0 is
+stable. No new features land on the 1.x line.
 
 **v1's drop-in mode was a proof, not a direction.** To show that one engine could run
 real suites unchanged (Monolog, phpcpd, a Laravel app), v1 stands in for PHPUnit and
@@ -221,7 +223,7 @@ and defects-first scheduling, VMVM-style state isolation, Ekstazi-style impact s
 
 ## Credits
 
-Crucible 1.5.0 includes work from [Thomas (lekoala)](https://github.com/lekoala), who tested a
+Crucible 1.5.1 includes work from [Thomas (lekoala)](https://github.com/lekoala), who tested a
 Symfony 8.1 / Doctrine / PostgreSQL suite against Crucible, reported what broke in
 [issue #2](https://github.com/cruciblephp/crucible/issues/2), the Windows `--parallel` hang in
 [issue #27](https://github.com/cruciblephp/crucible/issues/27), the #28 audit, the #29 follow-up and the #31 PHPUnit 14 comparison: the reports
