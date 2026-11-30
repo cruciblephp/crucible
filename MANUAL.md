@@ -789,7 +789,10 @@ enum cannot extend; pass `#[Todo]`'s status under the Crucible name, which its p
 takes.
 
 PHPStan needs none of this: its analysis-time aliases load through the extension's bootstrap, and
-a class both declared and aliased would collide.
+a class both declared and aliased would collide. They follow what `crucible.php` declares, read
+from the `.crucible.cache/declared-names.json` every run writes (D-206): a project that declares
+nothing fails analysis on a PHPUnit-shaped class, as its run would. Before any run has written
+the file, a name is aliased whenever the real package is not loadable.
 
 ### Other analysers: the tags on `Assert`
 

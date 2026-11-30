@@ -122,6 +122,12 @@ parameters:
         # (Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration, D-066) —
         # statically it is used zero times, by design.
         - src/Double/Mockery/MockeryPHPUnitIntegration.php
+    bootstrapFiles:
+        # This repository's crucible.php declares no foreign names, yet its
+        # alias tests and PHPStan fixtures stand for a project that declares
+        # both, so its analysis says so here instead (D-206).
+        - src/Compat/phpunit-aliases.php
+        - src/Compat/mockery-aliases.php
     scanFiles:
         # SkipReasonsTest require_once's this at runtime, and conformance/
         # is not an analysed path — without it the helper is an unknown

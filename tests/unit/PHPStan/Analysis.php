@@ -50,8 +50,9 @@ final class Analysis
      * @param list<class-string> $rules    registered on their own
      * @param array<non-empty-string, string|list<string>> $parameters over level max: bootstrapFiles, a lower level
      * @param string             $directory a run's own directory, kept across runs so a second one reads the first's result cache
+     * @param string             $project   the directory PHPStan runs in, the analysed project's root; the repository's by default
      */
-    public static function run(array $paths, array $includes = [], array $rules = [], array $parameters = [], string $directory = ''): PhpstanReport
+    public static function run(array $paths, array $includes = [], array $rules = [], array $parameters = [], string $directory = '', string $project = ''): PhpstanReport
     {
         $root = self::root();
 
@@ -75,7 +76,7 @@ final class Analysis
         $report = Phpstan::analyse(
             $root . '/vendor/bin/phpstan',
             ['--configuration=' . $directory . '/phpstan.neon', '--autoload-file=' . $root . '/vendor/autoload.php', '--memory-limit=1G'],
-            new WorkingDirectory($root),
+            new WorkingDirectory($project !== '' ? $project : $root),
         );
 
         Assert::assertInstanceOf(PhpstanReport::class, $report, is_string($report) ? $report : '');
@@ -95,12 +96,15 @@ final class Analysis
     }
 
     /**
-     * Crucible's extension and its dialect rules, as the repository loads them.
+     * Crucible's extension and its dialect rules, as the repository loads them,
+     * for a project that declares both foreign names: the fixtures name PHPUnit's
+     * and Mockery's classes, and this repository's own declared-names.json
+     * declares neither (D-206).
      *
      * @return list<non-empty-string>
      */
     public static function extension(): array
     {
-        return [self::root() . '/phpstan/extension.neon', self::root() . '/phpstan/crucible-dialect.neon'];
+        return [self::root() . '/phpstan/extension.neon', self::root() . '/phpstan/crucible-dialect.neon', self::root() . '/tests/_fixtures/phpstan/declared-aliases.neon'];
     }
 }

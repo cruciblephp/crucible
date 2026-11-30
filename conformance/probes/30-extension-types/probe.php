@@ -100,10 +100,19 @@ function analyseFixtures(string $stack): array
 
     @\mkdir($temp, 0o777, true);
 
+    $project = $root;
+
     if ($stack === 'crucible') {
         $binary   = $root . '/vendor/bin/phpstan';
         $autoload = $root . '/vendor/autoload.php';
         $includes = [$root . '/phpstan/extension.neon'];
+
+        // The fixtures are a drop-in project's: it declares PHPUnit's and
+        // Mockery's names, and its runs have said so where the extension's
+        // bootstrap reads it (D-206).
+        $project = $temp;
+        @\mkdir($project . '/.crucible.cache', 0o777, true);
+        \file_put_contents($project . '/.crucible.cache/declared-names.json', '{"version":1,"declared":["mockery","phpunit"]}');
     } else {
         $directory = \incumbentStack()['directory'];
 
@@ -128,7 +137,7 @@ function analyseFixtures(string $stack): array
     $report = Phpstan::analyse(
         $binary,
         ['--configuration=' . $temp . '/phpstan.neon', '--autoload-file=' . $autoload, '--memory-limit=1G'],
-        new WorkingDirectory($root),
+        new WorkingDirectory($project),
     );
 
     if (\is_string($report)) {

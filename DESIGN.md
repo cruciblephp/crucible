@@ -8124,3 +8124,29 @@ names, the run order and analysis").
 `{"version":1,"declared":["phpunit"]}` and the manifest lists it; a manifest written by
 "0.0.1" has its listed `coverage-lines.json` removed, an unlisted file kept, the line said, and
 the new manifest names this version; `--list-tests` writes no declarations.
+
+### D-206: the analysis-time aliases follow the declarations
+
+`phpstan/bootstrap.php` aliased the PHPUnit and Mockery names whenever the real package was
+not loadable (D-049), because PHPStan does not run `crucible.php`. A project that had not
+declared `->phpunitCompatibility()` passed analysis and then stopped at discovery with
+D-200's error: the two gates disagreed about the same file.
+
+- **Read from the data a run writes.** The bootstrap reads
+  `.crucible.cache/declared-names.json` (D-205) from the directory PHPStan runs in, and
+  aliases a name only when it is declared, still never when the real package is loadable
+  (D-049's finding stands). Analysis then fails where the run would.
+- **No file, no claim.** Before any run has written it, nothing says what is declared, and
+  the loadability rule stands alone, as before. A cache moved by `->cacheDirectory()` is not
+  found, and reads the same way.
+- **This repository says so in its own config.** Its `crucible.php` declares nothing, while
+  its alias tests and PHPStan fixtures stand for a project that declares both. Its
+  `phpstan.neon` and the black-box harness load `src/Compat/phpunit-aliases.php` and the new
+  `mockery-aliases.php`, the opt-in bootstraps for a caller that knows what it wants.
+
+Not in this entry: the pest dialect's functions. `functions.php` stays a fixed `scanFiles`
+entry until the owner rules how they are claimed.
+
+✓ `DeclaredAnalysisTest` runs PHPStan in a project of its own on a class extending PHPUnit's
+`TestCase`: declaring nothing, `class.notFound`; declaring `phpunit`, clean; with no file,
+clean. Against the bootstrap before this entry the first case analyses clean.

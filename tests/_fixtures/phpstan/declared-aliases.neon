@@ -1,0 +1,6 @@
+# A project that declares ->phpunitCompatibility() and ->mockeryCompatibility(),
+# for the black-box analyses whose fixtures name both (D-206).
+parameters:
+    bootstrapFiles:
+        - ../../../src/Compat/phpunit-aliases.php
+        - ../../../src/Compat/mockery-aliases.php
