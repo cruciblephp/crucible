@@ -8061,3 +8061,8 @@ and in a child process against a vendor laid out like a Pest project, Pest's fun
 the plugin's are held back while a package outside the family loads, and once
 `ensureUsable()` runs the plugin's `expect()->extend()` works and Pest's file stays out.
 Without the release, the same test fails: `Method [toBeProbe] does not exist`.
+
+✓ End to end, 2026-11-30: a project with pestphp/pest 5.3.7, pest-plugin-laravel 5.0.1 and
+this branch path-installed runs a `.pest.php` file through plain `vendor/bin/crucible`, serial
+and `--parallel 2`: 4 passed, with `Pest\Laravel\get()` declared by the real plugin. On 1.5.0
+the same project was refused unless run with `-d auto_prepend_file`.
