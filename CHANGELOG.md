@@ -13,7 +13,7 @@ The first pre-release of the 2.0 line: the break behind "foreign names only when
 - Crucible runs beside an installed Pest with no flag: `vendor/bin/crucible` holds Pest and its plugins back before the autoloader. D-203
 - A cache written by another Crucible version is flushed; every run writes `.crucible.cache/declared-names.json`, and PHPStan's aliases follow it. D-205, D-206
 - Each test carries its line: `--list-tests-json`, and `crucible path/to/FooTest.php:42`. D-201
-- Fixed: the CLI snapshots on any version but 1.3.2, a Passed tree folding into one line, the Laravel bridge fixture under `--parallel`, `visit()` ignoring `CRUCIBLE_PLAYWRIGHT_ROOT`, a transport test racing its worker, a test's expected warning printed in every full run, `arch()->expect([...])` with a list, the doctor in Crucible's own checkout
+- Fixed: the CLI snapshots on any version but 1.3.2, a Passed tree folding into one line, the Laravel bridge fixture under `--parallel`, `visit()` ignoring `CRUCIBLE_PLAYWRIGHT_ROOT`, a transport test racing its worker, a test's expected warning printed in every full run, `arch()->expect([...])` with a list, the doctor in Crucible's own checkout, and on Windows Pest's plugins held back and the CLI fixtures read without a POSIX-only redirect
 - The same fixes shipped to the 1.x line as v1.5.1; phpstan-crucible's trait coverage fix shipped as v1.0.1
 - Full gate: 2100 tests on Linux / PHP 8.5.13, 2047 passed, 0 failed, 0 errors, 52 skipped (no oracle installs), 1 untested, 3 warnings; Pint, Rector and PHPStan max+strict clean
 

@@ -146,7 +146,7 @@ final class ListingTest extends TestCase
     private function raw(string $arguments): array
     {
         exec(sprintf(
-            'cd %s && %s %s --do-not-cache-result %s 2>/dev/null',
+            'cd %s && %s %s --do-not-cache-result %s 2>&1',
             escapeshellarg(self::FIXTURE),
             escapeshellarg(PHP_BINARY),
             escapeshellarg(dirname(__DIR__, 3) . '/crucible'),

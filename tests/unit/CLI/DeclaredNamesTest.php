@@ -30,6 +30,7 @@ use function proc_open;
 use function realpath;
 use function rmdir;
 use function scandir;
+use function str_replace;
 use function stream_get_contents;
 use function sys_get_temp_dir;
 use function uniqid;
@@ -312,8 +313,8 @@ final class DeclaredNamesTest extends TestCase
             self::fail('crucible could not be started.');
         }
 
-        $stdout = (string) stream_get_contents($pipes[1]);
-        $stderr = (string) stream_get_contents($pipes[2]);
+        $stdout = str_replace("\r\n", "\n", (string) stream_get_contents($pipes[1]));
+        $stderr = str_replace("\r\n", "\n", (string) stream_get_contents($pipes[2]));
         fclose($pipes[1]);
         fclose($pipes[2]);
 

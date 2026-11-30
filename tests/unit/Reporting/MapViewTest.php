@@ -51,6 +51,7 @@ use function stream_get_contents;
 use function substr_count;
 use function trim;
 
+use const PHP_EOL;
 use const PREG_SET_ORDER;
 use const SIG_DFL;
 use const SIGALRM;
@@ -465,7 +466,7 @@ final class MapViewTest extends TestCase
         rewind($stream);
         $report = (string) stream_get_contents($stream);
 
-        self::assertStringStartsWith($aliased . "\n", $report, 'the line opens the report');
+        self::assertStringStartsWith($aliased . PHP_EOL, $report, 'the line opens the report');
         self::assertStringContainsString('Tests:', $report, 'and the report follows it');
     }
 

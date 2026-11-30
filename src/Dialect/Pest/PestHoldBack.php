@@ -19,6 +19,7 @@ use function is_file;
 use function is_string;
 use function json_decode;
 use function realpath;
+use function str_replace;
 use function str_starts_with;
 
 /**
@@ -74,8 +75,10 @@ final class PestHoldBack
                 continue;
             }
 
+            $normalized = self::slashes($real);
+
             foreach ($family as $name) {
-                if (isset($paths[$name]) && str_starts_with($real, $paths[$name] . '/')) {
+                if (isset($paths[$name]) && str_starts_with($normalized, $paths[$name] . '/')) {
                     self::$held[$hash] = $real;
 
                     break;
@@ -108,7 +111,7 @@ final class PestHoldBack
         self::$released = true;
 
         foreach (self::$held as $file) {
-            if (self::$pest !== '' && str_starts_with($file, self::$pest . '/')) {
+            if (self::$pest !== '' && str_starts_with(self::slashes($file), self::$pest . '/')) {
                 continue;
             }
 
@@ -177,10 +180,16 @@ final class PestHoldBack
             $real = realpath($vendor . '/composer/' . $package['install-path']);
 
             if ($real !== false) {
-                $paths[$package['name']] = $real;
+                $paths[$package['name']] = self::slashes($real);
             }
         }
 
         return $paths;
+    }
+
+    /** A path with forward slashes, for the prefix comparisons Windows' realpath would break. */
+    private static function slashes(string $path): string
+    {
+        return str_replace('\\', '/', $path);
     }
 }

@@ -48,6 +48,9 @@ other piece of the proposal is its own decision on 2.x.
   diagnostics have a stream, the Laravel fixture clears the parallel variables, the CLI
   snapshots normalize the banner's version. phpstan-crucible v1.0.1: a trait's method is
   judged by its own file's coverage.
+- **The Windows gate.** The Pest hold-back compares family paths with forward slashes, so a
+  Windows `realpath()` cannot skip the family; the CLI listing reads its raw output without
+  a POSIX-only redirect; and the map and undeclared-name assertions follow `PHP_EOL`.
 
 The full oracle gate on this tree is the handoff's: macOS, PHP 8.5.12, every oracle
 installed — 2098 tests, 2089 passed, 0 failed, 0 errors; 6 skips, 3 untested, 3 warnings;

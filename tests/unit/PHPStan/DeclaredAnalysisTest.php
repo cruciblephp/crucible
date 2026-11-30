@@ -46,11 +46,11 @@ final class DeclaredAnalysisTest extends TestCase
 
         file_put_contents($this->project . '/src/ProbeCase.php', <<<'PHP_WRAP'
         <?php
-        
+
         declare(strict_types=1);
-        
+
         namespace Probe;
-        
+
         abstract class ProbeCase extends \PHPUnit\Framework\TestCase
         {
         }
