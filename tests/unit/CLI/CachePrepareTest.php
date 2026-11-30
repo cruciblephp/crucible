@@ -161,7 +161,7 @@ final class CachePrepareTest extends TestCase
             [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
             $this->project,
-            ['NO_COLOR' => '1', 'TERM' => 'dumb', 'PATH' => (string) getenv('PATH')],
+            [...getenv(), 'NO_COLOR' => '1', 'TERM' => 'dumb'],
         );
 
         if (!is_resource($process)) {
