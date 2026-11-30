@@ -691,6 +691,34 @@ import this release adds would read `use function Crucible\Pest\{it, expect};` u
 `Crucible\`. A rename now costs one more mechanical rewrite of every Crucible import;
 later it costs another major.
 
+### Feedback (owner, 2026-11-30: "ver 2 should have better feedback overall")
+
+What exists: the views (`--view=map`, the default on a terminal that can redraw: one cell per
+test, Time, Tests and Legend panels and one progress bar; `console`, the dots, in CI and pipes;
+`testdox`; `teamcity`), the NDJSON event stream (`--log-events-json`) and `--with-telemetry`.
+
+What was missing on 2026-11-30, seen from outside a run: another session's run, redirected to a
+file, showed 108 dots and nothing else; no count against the total, no time left, no "waiting
+for discovery", and no way to ask a running Crucible what it is doing. The result cache already
+holds each test's last duration, which is what a time-left estimate would need.
+
+To decide: what a run reports, where (the terminal, a status file, the event stream, a socket
+or MCP, below), and how often; whether the dots view gains a count and a time left.
+
+### Agents: MCP or another integration (owner, 2026-11-30: "and agents mcp or integration")
+
+What exists for agents today: `AGENTS.md`, the event stream, `--list-tests-json` and running by
+`file:line` (D-201), `--run-test-id`, JSON from `crucible extensions --json`, and the redundancy
+report planned as text and JSON.
+
+What was missing on 2026-11-30: two agent sessions on one machine shared the panel's tests,
+MySQL and services, and only messages between them kept their full runs apart; Crucible has
+no notion of another run in progress.
+
+To decide: whether Crucible ships an MCP server (`crucible mcp`) or another integration, and
+what it offers, such as listing tests, running a selection by id or line, reading a run's
+progress and its failures, and knowing whether another run is active on the same project.
+
 ### Analysis against the declarations
 
 `phpstan/bootstrap.php` aliases the PHPUnit and Mockery names whenever the real package is
