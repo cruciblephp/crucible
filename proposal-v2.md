@@ -4,7 +4,8 @@
 contract. This document is input for that decision; it is not a roadmap. This revision
 replaces "Own namespace only" with "Foreign names only when declared", limits 2.0 to that
 break and the core's interfaces, and closes the defects a review of the first draft found
-in stamps, the cache and the gate.
+in stamps, the cache and the gate. D-200 (declared names) and D-201 (test locations) record
+what is built; "Open decisions" lists what waits on the owner.
 
 ## The idea
 
@@ -92,11 +93,13 @@ only for code the project cannot edit.**
   file extends it) is reported with the line to add, `->phpunitCompatibility()`. The hint
   rides on the error; nothing throws from an autoloader, because vendor code probes with
   `class_exists()`, which runs the autoloaders and must keep answering false.
-- **Said.** The run header names the declaration (`PHPUnit names: aliased
-  (->phpunitCompatibility)`), so a reader of the output knows the names are Crucible's.
+- **Said.** The run header names the declaration (`Aliased: PHPUnit names, answered by
+  Crucible (->phpunitCompatibility())`), so a reader of the output knows the names are
+  Crucible's.
 - **Not for the project's own code.** A project file that names a declared foreign name
   (`use PHPUnit\Framework\TestCase;`, `Mockery::mock()`) is a `crucible doctor` problem
-  (exit 1, D-186), with the file and line; the run prints a one-line note with the count.
+  (exit 1, D-186), with the file and line. There is no per-run count: it would scan every
+  own file on every run, and the doctor is where a migration is checked (D-200).
 - **One map.** `PhpUnitCompatibility::aliases()` stays the one home of the names: the
   run-time aliases, `stubs/phpunit.php` (D-177) and the rewrite all read it.
 
@@ -105,15 +108,12 @@ The project's own code uses Crucible's names:
 - **PHPUnit dialect:** each `PHPUnit\…` import becomes the class the alias map answers,
   `use LucianoPereira\Crucible\Framework\TestCase;` for `PHPUnit\Framework\TestCase`.
   There is no second table.
-- **Pest dialect:** the functions move from the global namespace into Crucible's,
-  `use function LucianoPereira\Crucible\Pest\{it, expect, uses};`, in test files, in
-  `Pest.php` and in helpers that call them. The plugin proxies move the same way
-  (`LucianoPereira\Crucible\Pest\Laravel\get()`). With no global function claimed, real
-  Pest can be installed beside the engine (for an orchestrated suite) without
-  `vocabulary-prelude.php` (D-111).
-- **The rewrite is a command,** `crucible migrate-names`: token-based like
-  `SourceRewriter` (D-092), with `--revert` from a `FixManifest`, and a dry run that prints
-  each file and line it would change.
+- **Pest dialect:** not decided; see "Open decisions" below. Its functions (`it()`,
+  `expect()`, `uses()` …) stay in the global namespace until that decision is made.
+- **The rewrite is a command,** `crucible migrate-names` (D-200): it lists what the doctor
+  reports as rewrites and writes nothing; `--auto-fix` writes them after a full-file
+  `FixManifest` backup; `--revert` restores them. It rewrites class names today; adding
+  function imports waits on the Pest decision.
 
 A suite then has three honest paths:
 
@@ -588,10 +588,12 @@ What the core adds so that both work, in 2.0:
 
 - `--list-tests-json`, beside `--list-tests-xml`. `--list-tests` keeps printing one test
   per line: its output is read by people and scripts, and D-135's snapshots hold it.
-- a `file:line` location on every test in every dialect, in the listing and as an added
-  field on `test:start`. It is location, not identity: the id stays D-010's
-  `path::name`, so an edit that moves a test moves no shard. Markdown samples and
-  orchestrated tests get theirs from their own decisions.
+- a `file:line` location on every test in every PHP dialect, in the listing (D-201). It is
+  location, not identity: the id stays D-010's `path::name`, so an edit that moves a test
+  moves no shard. Not on `test:start`: the listing already maps every id to its line, and
+  a field on the stream would change D-009's golden and the worker protocol for no new
+  fact. Vitest, type tests, Markdown samples and orchestrated tests get theirs from their
+  own decisions.
 - running a test by `file:line`. Running by id exists already
   (`--test-id-filter-file`); running by marker comes with markers.
 
@@ -639,15 +641,73 @@ Push, wait for CI on that exact commit, then tag. Never rewrite a published tag.
 - **Not a replacement for test files.** Anything that boots an application or needs more
   than one program stays in `tests/`.
 
+## Open decisions
+
+Each needs the owner's ruling before code; what is known so far is written here, not only
+in a conversation.
+
+### The pest dialect's functions
+
+Today `it()`, `expect()`, `uses()` … are global, declared when a pest-dialect file loads,
+and Crucible refuses to run while real Pest's are declared (D-111). Measured on the panel
+this proposal was reviewed from: 157 files and 2,199 calls use them (`expect` 1,245, `it`
+823, `uses` 78, `beforeEach` 27, `afterEach` 14, `describe` 5, `test` 3, `arch` 3,
+`pest` 1).
+
+- **Gains of namespaced functions:** real Pest and Crucible in one project with nothing to
+  remember; no clash with any other global function; one rule with no exception (D-200);
+  analysers and editors resolve each name; a file says which engine it targets; 2.0 is the
+  one release where the break is free.
+- **Costs:** an import in each existing file (157 on the panel, once, automatable);
+  an import in each new file; a Pest example pasted from Pest's docs needs it; Pest's own
+  editor plugins may not see the tests (not verified); `migrate-names` must learn to insert
+  imports, the PHPStan extension to read namespaced names, the Laravel and Livewire proxies
+  to move.
+- **What lowers the costs, measured:** the prelude's two steps (mark Pest's function files
+  in Composer's `files` guard, declare Crucible's) work when done by Crucible's own
+  `crucible` script just before it requires the autoloader, with no `-d auto_prepend_file`
+  (✓ Pest 5.3.7: both files marked, `expect()` not declared, `Pest\Expectation` still
+  loads, Crucible's `test()` declared without the fatal). Composer's bin proxy loads no
+  autoloader, workers and `artisan test` start through the same script, so this would cover
+  every entry Crucible owns and supersede D-111's "nothing inside the process is early
+  enough".
+- **The design proposed:** the namespaced functions are the one vocabulary; the `crucible`
+  script runs the prelude always; `crucible.php` may declare `->pestGlobals()`, thin global
+  wrappers for existing files and pasted examples; a file with imports works in both
+  modes; a missing import names the fix as D-200's errors do. The alternative is
+  namespaced only, with no globals mode.
+
+### Defaults
+
+Proposed, by D-200's "declared, never inferred": `->phpunitCompatibility()` off
+(`migrate-config` writes it), `->mockeryCompatibility()` off, `->pestGlobals()` off, and the
+prelude in the `crucible` script always on, since it only keeps real Pest's functions out of
+Crucible's own process, where they would be a fatal anyway.
+
+### The namespace
+
+`LucianoPereira\Crucible` names a person while the organization is `cruciblephp`, and every
+import this release adds would read `use function Crucible\Pest\{it, expect};` under
+`Crucible\`. A rename now costs one more mechanical rewrite of every Crucible import;
+later it costs another major.
+
+### Analysis against the declarations
+
+`phpstan/bootstrap.php` aliases the PHPUnit and Mockery names whenever the real package is
+not loadable (D-049), because PHPStan does not read `crucible.php`. By that code, not by a
+run: a project that has not declared `->phpunitCompatibility()` passes analysis and then
+stops at discovery with D-200's error. Whether analysis should read the declaration, and
+how, is open.
+
 ## Gate
 
 ### 2.0
 
-1. Run `crucible migrate-names` on a Laravel app's Pest-dialect suite
-   (`uses(TestCase::class)->in(...)` in `Pest.php`, helpers that call `expect()`): the dry
-   run lists each file and line; the run rewrites test files, `Pest.php` and helpers;
-   `--revert` restores them byte for byte. `crucible doctor` exits 0 after it, and 1 with
-   one `use PHPUnit\…;` put back in `tests/`.
+1. Run `crucible migrate-names` on a Laravel app's suite: alone it lists each file and line
+   and writes nothing; `--auto-fix` rewrites the project's own PHPUnit and Mockery names;
+   `--revert` restores them byte for byte. `crucible doctor` reports nothing after it, and
+   one `use PHPUnit\…;` put back in `tests/` is a problem again. (The Pest functions'
+   imports join this item if the Pest decision moves them.)
 2. Run the rewritten suite on the engine with `->phpunitCompatibility()`, no real PHPUnit
    or Pest installed and no vendor change, the browser tier on: the same outcomes as on
    1.x before the rewrite. Remove the declaration and see the named configuration error,
@@ -656,7 +716,7 @@ Push, wait for CI on that exact commit, then tag. Never rewrite a published tag.
    (`LaravelMigrationTest`).
 4. See the run header name the declaration; `stubs/phpunit.php` still passes its drift
    test against the one map.
-5. `--list-tests-json` lists every test with its id and `file:line` in every dialect;
+5. `--list-tests-json` lists every test with its id and `file:line` in every PHP dialect;
    `--list-tests` and `--list-tests-xml` are unchanged in `conformance:cli` (D-135); a test
    runs by its `file:line`.
 

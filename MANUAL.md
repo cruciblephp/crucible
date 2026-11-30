@@ -876,9 +876,16 @@ tests running in another process, `--parallel` or process isolation.
 3. `./vendor/bin/crucible` — the suite should be green
 4. `composer remove phpunit/phpunit`
 
-Step 4 is what turns on the compatibility aliases, so `PHPUnit\Framework\TestCase` keeps
-resolving with no PHPUnit in the tree. While both are installed Crucible stands down and leaves
-the namespace alone.
+Step 2 writes `->phpunitCompatibility()` into the new `crucible.php`: the migrated tests extend
+`PHPUnit\Framework\TestCase`, and Crucible answers PHPUnit's names only when the configuration
+declares them (D-200). While `phpunit/phpunit` is installed that is migration mode; after step 4
+Crucible's classes answer every name, so `PHPUnit\Framework\TestCase` keeps resolving with no
+PHPUnit in the tree.
+
+The declaration is for code you cannot edit, such as a framework's base class. Your own files
+move to Crucible's names: `./vendor/bin/crucible doctor` lists each of your files that still
+names a declared PHPUnit or Mockery class, `./vendor/bin/crucible migrate-names` shows the
+rewrite of each, `--auto-fix` writes them after a full backup, and `--revert` restores them.
 
 One cleanup to do **before** step 4, which the first real migrations hit: a shim your project
 declared under a `PHPUnit\Framework\*` name. Before Crucible provided the logical constraints
@@ -929,6 +936,29 @@ A real Laravel 13 application runs green through exactly these steps — factori
 require `phpunit/phpunit`, so do **not** remove it; `->phpunitCompatibility()` keeps Laravel's
 own `TestCase` running on Crucible. A package using the `orchestra/testbench` meta package
 should switch to `testbench-core`, which the doctor reports.
+
+### Upgrading from 1.x
+
+1.x turned the PHPUnit and Mockery aliases on by itself whenever the real package was absent.
+2.0 turns them on only when `crucible.php` declares them (D-200). A 1.x suite that relied on the
+automatic aliases stops at discovery, before any test runs, with exit 2 and the line to add:
+
+```
+Class "PHPUnit\Framework\TestCase" not found, loading tests/Feature/ExampleTest.php (at vendor/laravel/framework/src/Illuminate/Foundation/Testing/TestCase.php:12).
+Crucible answers that name only when crucible.php declares ->phpunitCompatibility().
+```
+
+1. Add `->phpunitCompatibility()` to `crucible.php` when your tests or your framework's base
+   classes name PHPUnit's classes; add `->mockeryCompatibility()` when they use Mockery's names
+   without `mockery/mockery` installed. The run header then says so: `Aliased: PHPUnit names,
+   answered by Crucible (->phpunitCompatibility())`.
+2. Run `./vendor/bin/crucible doctor`: it lists each of your own files that still names a
+   declared class.
+3. Run `./vendor/bin/crucible migrate-names --auto-fix` to rewrite them to Crucible's classes
+   (`--revert` undoes it), and run the suite.
+
+`->phpunitCompatibility()` now takes a plain `true` or `false`: 1.x's `null`, which meant "decide
+for me", is gone, and a `crucible.php` that passes it no longer loads.
 
 ### Checking the migration
 
