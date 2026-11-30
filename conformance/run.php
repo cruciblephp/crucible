@@ -333,11 +333,14 @@ foreach ($fixtures as $fixture) {
     $oracleOutput = $oracleStdout . $oracleStderr;
     $oracle       = \oracle_outcomes($tmp . '/junit.xml');
 
-    // Side B: Crucible, through the compat aliases.
+    // Side B: Crucible, through the compat aliases. The mockery lane runs
+    // the fixture on Crucible's Mockery surface, which answers Mockery's
+    // names only when declared (D-200).
     \file_put_contents($tmp . '/crucible-config.php', \sprintf(
-        "<?php\ndeclare(strict_types=1);\nuse LucianoPereira\\Crucible\\Configuration\\Crucible;\nreturn Crucible::configure()\n    ->bootstrap('%s')\n    ->testSuite('conformance', '%s');\n",
+        "<?php\ndeclare(strict_types=1);\nuse LucianoPereira\\Crucible\\Configuration\\Crucible;\nreturn Crucible::configure()\n    ->bootstrap('%s')\n    ->testSuite('conformance', '%s')%s;\n",
         $root . '/src/Compat/phpunit-aliases.php',
         $fixture . '/tests',
+        $mockeryLane ? "\n    ->mockeryCompatibility()" : '',
     ));
 
     [$crucibleExit] = \run_process(
