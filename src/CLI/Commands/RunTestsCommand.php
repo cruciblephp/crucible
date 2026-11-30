@@ -1222,8 +1222,8 @@ final class RunTestsCommand
         // the in-process remainder, still has to reach a dependent that
         // runs in a worker.
         // Extensions are dispatched by role (D-078): a Check inspects
-        // the project after the suite, exactly like a command gate but
-        // in-process. The around-test role (D-172) brackets every test
+        // the project before the tests (D-204), exactly like a command
+        // gate but in-process. The around-test role (D-172) brackets every test
         // the runner executes, so it is resolved before the runner is
         // built. The spec's --extension registers a plugin by class
         // name for one run; ->extension() registers an instance for

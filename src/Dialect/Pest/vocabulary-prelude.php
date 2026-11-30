@@ -10,9 +10,13 @@ declare(strict_types=1);
 
 /*
  * Lets Crucible's pest dialect run in a project that still has
- * pestphp/pest installed. Loaded with `-d auto_prepend_file=`, never by
+ * pestphp/pest installed, in a process NOT started through the crucible
+ * script: that script holds Pest's family back itself before it requires
+ * the autoloader (PestHoldBack, D-203), so vendor/bin/crucible, its
+ * workers, `artisan test` and compat-check need nothing more. For any
+ * other entry this file is loaded with `-d auto_prepend_file=`, never by
  * require: it has to execute BEFORE the entry script reaches
- * `vendor/autoload.php`, and nothing inside the process is early enough.
+ * `vendor/autoload.php`.
  *
  * Why this exists at all — the asymmetry with PHPUnit, measured:
  *

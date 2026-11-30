@@ -446,13 +446,11 @@ final readonly class PestBuilder
         // Crucible's expect() exists for their extend() calls (D-203).
         PestHoldBack::release();
 
-        // Pest\Laravel\* and Pest\Livewire\livewire() (growth G2
-        // follow-up): the real plugin packages that export these
-        // hard-require pestphp/pest itself, which the guard above
-        // already refuses to coexist with — so they can never
-        // actually be installed alongside this dialect, and these
-        // proxy files are safe to load unconditionally rather than
-        // gated on some other package's presence.
+        // Pest\Laravel\*, Pest\Livewire\livewire() and Spatie\Snapshots\*
+        // (D-093, D-094): Crucible's proxies, for a project without the
+        // real plugins. Where a real plugin is installed, its files were
+        // just released above and declared these names first, so each
+        // proxy file loads only when its name is still free.
         if (!function_exists('Pest\Laravel\mock')) {
             require dirname(__DIR__, 2) . '/Bridge/PestLaravel/functions.php';
         }

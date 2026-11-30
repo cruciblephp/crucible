@@ -701,8 +701,9 @@ final class Builder
 
     /**
      * Mockery's names, answered by Crucible's Mockery surface (D-060), for
-     * code the project cannot edit. Off unless declared (D-200); a real
-     * mockery/mockery in the process is never masked.
+     * code the project cannot edit. Off unless declared (D-200). A real
+     * mockery/mockery is never masked: declared beside one, the run refuses
+     * the declaration (D-202).
      */
     public function mockeryCompatibility(bool $enabled = true): self
     {
@@ -800,8 +801,8 @@ final class Builder
     /**
      * Register a PHP-native extension (D-078) — an instance, constructed
      * with its own typed configuration. Crucible dispatches it by the roles
-     * it implements: a {@see Check} inspects the project after the suite
-     * and presents a run-scoped artifact Crucible tests. Unlike a command
+     * it implements: a {@see Check} inspects the project before the tests
+     * (D-204) and presents a run-scoped artifact Crucible tests. Unlike a command
      * gate it runs in-process, with no shelling out.
      *
      *     ->extension(new PhpcpdCheck(paths: ['src'], minTokens: 70))

@@ -35,8 +35,8 @@ final readonly class Configuration
      * @param RetryPolicy            $retries     retry budget and backoff shape; a pass on retry is FLAKY
      * @param list<non-empty-string> $quarantine   test ids (file::name, optionally #dataset) whose failures do not affect the exit code
      * @param ?non-empty-string      $reportTitle  the report documents' title — project name or archival tag; null = the reporters' default
-     * @param list<CommandGate>      $commandGates external tools orchestrated after the suite; each votes the exit code by its own exit status
-     * @param list<Extension>        $extensions   PHP-native plugins (D-078); dispatched by role — a Check inspects the project after the suite and votes the exit code
+     * @param list<CommandGate>      $commandGates external tools orchestrated before the tests (D-204); each votes the exit code by its own exit status
+     * @param list<Extension>        $extensions   PHP-native plugins (D-078); dispatched by role — a Check inspects the project before the tests, after them when it reads their output (D-204), and votes the exit code
      * @param list<VitestSuite>      $vitest       JavaScript suites (D-079) run through Vitest after the PHP suite; their results fold into the same run
      * @param list<TypeTestSuite>    $typeTests    type-test suites (D-130): assertType() calls analysed by PHPStan, each a test in the run
      * @param list<Quirk>            $quirks       incumbent bugs to reproduce rather than correct, each named individually

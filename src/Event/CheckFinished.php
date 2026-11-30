@@ -19,8 +19,9 @@ namespace LucianoPereira\Crucible\Event;
  * A check is not a test: it tallies separately, never enters the file
  * tree or the shard hash, and is orthogonal to the D-071 `complete`
  * gate. But a failing/errored check does vote the exit code, with its
- * named reason (never a bare non-zero). Emitted inside the run bracket
- * — after the suite, before `run:finish`.
+ * named reason (never a bare non-zero). Emitted inside the run bracket:
+ * before the tests, or after them for a check that reads what they
+ * produce (D-204).
  */
 final readonly class CheckFinished implements Event
 {
