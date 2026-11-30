@@ -669,11 +669,19 @@ What any mechanism has to meet, read from the code:
   before it requires the autoloader, with no `-d auto_prepend_file` (Pest 5.3.7: both files
   marked, `expect()` not declared, `Pest\Expectation` still loads, Crucible's `test()` declared
   without the fatal). Workers and `artisan test` start through the same script.
-- **The prelude runs before `crucible.php` can be read,** so it cannot see a declaration. Where
-  real Pest is installed, the prelude also declares Crucible's vocabulary early, because a
-  Pest plugin calls `expect()->extend()` while Composer loads it (`vocabulary-prelude.php`).
-  Crucible's own snapshot proxy does the same, at the end of
-  `Bridge/PestSnapshots/functions.php`.
+- **The prelude runs before `crucible.php` can be evaluated.** Where real Pest is installed,
+  it declares Crucible's vocabulary early, because a Pest plugin calls `expect()->extend()`
+  while Composer loads it (`vocabulary-prelude.php`). Crucible's own snapshot proxy does the
+  same, at the end of `Bridge/PestSnapshots/functions.php`. Evaluating `crucible.php` earlier
+  is not possible: it may build the project's own classes (the panel's does
+  `->extension(new PhpstanCheck)`, a `Tests\` class), which need the project's autoloader.
+- **The declaration can still be read before the autoloader, as text.** The tokenizer needs no
+  autoloader, and Crucible already reads PHP files that way (`ForeignNameUse`,
+  `PestFileSniffer`, `ReferenceScanner`). The `crucible` script reads `->pestFunctions()` from
+  `crucible.php`'s tokens and wires from it; once `crucible.php` is evaluated, the two must
+  agree, or the run stops with exit 2 naming the line. A declaration the text read cannot see,
+  inside a condition or in another file, is refused that way, never guessed. Not built, not
+  measured.
 
 The two hows:
 
@@ -685,9 +693,13 @@ The two hows:
   - Gains: existing files are unchanged, and the panel's 157 files need one line in
     `crucible.php`. Pasted Pest examples run. Analysis reads `functions.php` as today (D-128).
     One rule covers classes and functions.
+  - Wiring, from the declaration read as text: declared, the prelude keeps real Pest's
+    functions out and declares Crucible's before Composer's files run, as today. Undeclared,
+    the prelude does nothing, real Pest's functions load as they would, and a pest file in the
+    run stops with the line to add. Nothing is claimed before the declaration is read.
   - Costs: a declared run still holds global names, so real Pest and Crucible share a process
-    only through the prelude. Where the prelude declared early, an undeclared run cannot
-    "never declare": it must refuse once `crucible.php` is read.
+    only through the prelude. The declaration must be written plainly in `crucible.php`'s
+    chain; written anywhere else, the run refuses.
 - **B. Namespaced functions.** `use function Crucible\Pest\{it, expect};` is the vocabulary,
   with `->pestGlobals()` as thin global wrappers for existing files, or with no globals mode.
   - Gains: real Pest and Crucible in one project with nothing to remember. No clash with any
