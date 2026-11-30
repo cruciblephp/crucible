@@ -4,8 +4,10 @@
 contract. This document is input for that decision; it is not a roadmap. This revision
 replaces "Own namespace only" with "Foreign names only when declared", limits 2.0 to that
 break and the core's interfaces, and closes the defects a review of the first draft found
-in stamps, the cache and the gate. D-200 (declared names) and D-201 (test locations) record
-what is built; "Open decisions" lists what waits on the owner.
+in stamps, the cache and the gate. D-200 to D-207 record what is built. `main` is now the
+v2 line and ships as pre-releases until 2.0 is stable; `v1`, also published as `1.x`, keeps
+the 1.x line in maintenance (1.5.1, 2026-11-30). "Open decisions" lists what waits on the
+owner.
 
 ## The idea
 
@@ -147,6 +149,21 @@ did not exist. It now does this by hand, in one PHPUnit test
 
 v2 makes that pattern a dialect: the same rules, discovered by Crucible, with stable
 ids, checked markers and a stamped report.
+
+## Prior art: terse's recorded cases
+
+`terse` tests a macro's report without running the macro: a case is a `json` fence of the
+run's results and a `text` fence of the report, and `terse macro --test` re-renders the
+report from the recording, runs no step, refuses a recording whose shape no longer matches,
+and names the first differing line. It says plainly that this proves the body, not that a
+file or a server is as recorded: the live run is the check.
+
+v2 keeps the shape and drops the recording. The tool-written half of a page — markers,
+changelog, stamp — is a rendered report, and a changed sample or output is a person's
+decision, never a refresh; but there is no `run: data` marker to render from and no offline
+render check. The live run is the proof, so a page cannot be green from a recording. What
+survives is terse's rule that a stale shape is named by its first differing line and the
+next command, not summarized.
 
 ## What v1 already has
 
@@ -465,6 +482,12 @@ rerun must be a no-op.
   `passed → failed`, and the run exits non-zero. A page never hides a red result.
 - **A rerun is a no-op.** The same sources and outcomes write a byte-identical page, on
   any runtime, as sigilmd does.
+- **A stale shape is named, not summarized.** A sample added, removed or renamed, a marker
+  whose id is gone, a binding that no longer exists, a fingerprint component missing from
+  the page: each is a hard error naming the thing and the next command. "The page is stale"
+  is not an error message.
+- **No findings is a failure.** A page under `--docs` with no samples, a marker with no
+  target, an orchestrated runner that reports nothing: an error, never a green.
 - **A merge conflict is resolved by the rerun.** Two branches that both change a page's
   sources both restamp it, and their marker bodies conflict. The marker bodies are
   Crucible's, so no hand merge is right: take either side and run `crucible --docs` on the
@@ -612,11 +635,19 @@ premise.
 
 ## Git flow
 
-- `main` — the current line; released work only; tags on `main`.
-- `1.x` — created from the last 1.x tag when 2.0 ships; fixes only, tagged there.
+The repository runs two lines at once:
+
+- `main` — the v2 line. It carries 2.0 and every later decision. Until 2.0 is stable it
+  ships as pre-releases (for example `2.0.0-beta.N`), tagged on `main`.
+- `v1` — the maintenance line: the 1.x engine with fixes only, released in the 1.5.x series.
+  `1.x` is an alias of `v1` for existing references. v1.5.1 (2026-11-30) is its first release.
 - `feature/*` — one decision per branch, merged to `main` behind green CI.
 
-Push, wait for CI on that exact commit, then tag. Never rewrite a published tag.
+`cruciblephp/phpstan-crucible` follows the same split: `v1` is the 1.0.x maintenance line
+(1.0.1, 2026-11-30) and `main` is the 2.0 line, also published as `v2`.
+
+A fix that belongs to both lines lands on `v1` first and is carried to `main`. Push, wait for
+CI on that exact commit, then tag. Never rewrite a published tag.
 
 ## Non-goals
 
@@ -643,8 +674,10 @@ Push, wait for CI on that exact commit, then tag. Never rewrite a published tag.
 ## Built: foreign names, the run order and analysis
 
 The owner's review of D-200 on 2026-11-30 gave this shape, and it is built: DESIGN.md D-202 to
-D-207, and `cruciblephp/phpstan-crucible` on its `v2` branch. What follows is the shape; each
-entry holds the measurements.
+D-207, and `cruciblephp/phpstan-crucible` on its `main` line (also published as `v2`). What
+follows is the shape; each entry holds the measurements. The v2 tree is `main`; the fixes it
+found that belong to 1.x went back to the `v1` line as 1.5.1, and phpstan-crucible's trait
+coverage fix shipped as 1.0.1 on its `v1` line.
 
 - **One source.** `crucible.php` is the only place a declaration is written:
   `->phpunitCompatibility()` and `->mockeryCompatibility()`. Pest's functions need none: a
@@ -803,5 +836,9 @@ runs.
 9. Editor packages: drive one run from VS Code and one from Neovim on the same stream.
 10. Grammar: run sigilmd's fixtures through the PHP grammar against the Perl script, and
     the bare docblock form's own fixtures.
+11. **The gate itself.** Rename a marker target, edit an output block, edit a bound source,
+    remove Vitest, and rerun a page: each failure names the sample id, the line and the next
+    command, and each fix makes it pass. A check that can no longer fail is a test failure,
+    not a green.
 
 Each decision writes its `D-xxx` after its gate; only then code.
