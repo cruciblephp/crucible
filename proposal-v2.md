@@ -646,50 +646,73 @@ Push, wait for CI on that exact commit, then tag. Never rewrite a published tag.
 Each needs the owner's ruling before code; what is known so far is written here, not only
 in a conversation.
 
-### The pest dialect's functions
+### The pest dialect's functions: how they are claimed
 
-Today `it()`, `expect()`, `uses()` … are global, declared when a pest-dialect file loads,
-and Crucible refuses to run while real Pest's are declared (D-111). Measured on the panel
-this proposal was reviewed from: 157 files and 2,199 calls use them (`expect` 1,245, `it`
-823, `uses` 78, `beforeEach` 27, `afterEach` 14, `describe` 5, `test` 3, `arch` 3,
-`pest` 1).
+What is settled: "Foreign names only when declared" covers Pest's names as it covers
+PHPUnit's. What is open is how a declaration claims functions, where D-200 claims classes.
 
-- **Gains of namespaced functions:** real Pest and Crucible in one project with nothing to
-  remember; no clash with any other global function; one rule with no exception (D-200);
-  analysers and editors resolve each name; a file says which engine it targets; 2.0 is the
-  one release where the break is free.
-- **Costs:** an import in each existing file (157 on the panel, once, automatable);
-  an import in each new file; a Pest example pasted from Pest's docs needs it; Pest's own
-  editor plugins may not see the tests (not verified); `migrate-names` must learn to insert
-  imports, the PHPStan extension to read namespaced names, the Laravel and Livewire proxies
-  to move.
-- **What lowers the costs, measured:** the prelude's two steps (mark Pest's function files
-  in Composer's `files` guard, declare Crucible's) work when done by Crucible's own
-  `crucible` script just before it requires the autoloader, with no `-d auto_prepend_file`
-  (✓ Pest 5.3.7: both files marked, `expect()` not declared, `Pest\Expectation` still
-  loads, Crucible's `test()` declared without the fatal). Composer's bin proxy loads no
-  autoloader, workers and `artisan test` start through the same script, so this would cover
-  every entry Crucible owns and supersede D-111's "nothing inside the process is early
-  enough".
-- **The design proposed:** the namespaced functions are the one vocabulary; the `crucible`
-  script runs the prelude always; `crucible.php` may declare `->pestGlobals()`, thin global
-  wrappers for existing files and pasted examples; a file with imports works in both
-  modes; a missing import names the fix as D-200's errors do. The alternative is
-  namespaced only, with no globals mode.
+Today `it()`, `expect()`, `uses()` … are global, and every pest-dialect file declares them:
+`PestBuilder::ensureUsable()` requires `functions.php` and `crucible-functions.php`. With real
+Pest's declared, Crucible refuses to run (D-111). Measured on the panel this proposal was
+reviewed from: 157 files and 2,199 calls use them (`expect` 1,245, `it` 823, `uses` 78,
+`beforeEach` 27, `afterEach` 14, `describe` 5, `test` 3, `arch` 3, `pest` 1).
+
+What any mechanism has to meet, read from the code:
+
+- **Crucible declares its vocabulary itself, at run time.** Its functions are not among
+  Composer's `files`, so a declaration can gate them as D-200 gates the aliases.
+  Undeclared, a call to `it()` is PHP's catchable `Error` ("Call to undefined function"),
+  which can name the line to add as D-200's errors do. Not built, not measured.
+- **Real Pest's functions arrive before any Crucible code.** Composer's `files` declare them
+  as the autoloader runs, and PHP has no `function_alias()`. The prelude keeps them out by
+  marking Pest's two function files in Composer's own guard. ✓ From the `crucible` script, just
+  before it requires the autoloader, with no `-d auto_prepend_file` (Pest 5.3.7: both files
+  marked, `expect()` not declared, `Pest\Expectation` still loads, Crucible's `test()` declared
+  without the fatal). Workers and `artisan test` start through the same script.
+- **The prelude runs before `crucible.php` can be read,** so it cannot see a declaration. Where
+  real Pest is installed, the prelude also declares Crucible's vocabulary early, because a
+  Pest plugin calls `expect()->extend()` while Composer loads it (`vocabulary-prelude.php`).
+  Crucible's own snapshot proxy does the same, at the end of
+  `Bridge/PestSnapshots/functions.php`.
+
+The two hows:
+
+- **A. Declared globals.** A declaration, such as `->pestFunctions()`, declares the global
+  vocabulary, as `->phpunitCompatibility()` declares the classes. It is not
+  `->pestCompatibility()`: D-103 refused that name as a mode whose contents nobody can audit,
+  and this one claims names only. The doctor, `migrate-names`, the `Aliased: …` line and the
+  undeclared-name error extend to functions. `migrate-config` writes the declaration.
+  - Gains: existing files are unchanged, and the panel's 157 files need one line in
+    `crucible.php`. Pasted Pest examples run. Analysis reads `functions.php` as today (D-128).
+    One rule covers classes and functions.
+  - Costs: a declared run still holds global names, so real Pest and Crucible share a process
+    only through the prelude. Where the prelude declared early, an undeclared run cannot
+    "never declare": it must refuse once `crucible.php` is read.
+- **B. Namespaced functions.** `use function Crucible\Pest\{it, expect};` is the vocabulary,
+  with `->pestGlobals()` as thin global wrappers for existing files, or with no globals mode.
+  - Gains: real Pest and Crucible in one project with nothing to remember. No clash with any
+    other global function. Analysers and editors resolve each name. A file says which engine
+    it targets.
+  - Costs: an import in each existing file (157 on the panel, once, automatable) and in each
+    new file. A pasted Pest example needs it. Pest's own editor plugins may not see the tests
+    (not verified). `migrate-names` must learn to insert imports, the PHPStan extension to read
+    namespaced names, and the Laravel and Livewire proxies to move.
+
+Both need the prelude in the `crucible` script, which supersedes D-111's "nothing inside the
+process is early enough".
 
 ### The Pest plugin names
 
 "Foreign names only when declared" names the plugin proxies as claims (`Pest\Laravel\`,
-`Pest\Livewire\`, `Spatie\Snapshots\`) and D-200 does not cover them: `PestBuilder` still
+`Pest\Livewire\`, `Spatie\Snapshots\`), and D-200 does not cover them: `PestBuilder` still
 loads all three files with every pest-dialect file, undeclared, guarded only by
-`function_exists()`. They are Pest's vocabulary, so their shape follows the decision above:
-declared with the functions (`->pestGlobals()` or its namespaced counterpart), or loaded as
-today and said to be.
+`function_exists()`. They are Pest's vocabulary, so they take whichever how is ruled above:
+loaded under the declaration (A), or moved with the namespaced functions (B).
 
 ### Defaults
 
 Proposed, by D-200's "declared, never inferred": `->phpunitCompatibility()` off
-(`migrate-config` writes it), `->mockeryCompatibility()` off, `->pestGlobals()` off, and the
+(`migrate-config` writes it), `->mockeryCompatibility()` off, the Pest declaration (A's or B's) off, and the
 prelude in the `crucible` script always on, since it only keeps real Pest's functions out of
 Crucible's own process, where they would be a fatal anyway.
 
@@ -714,19 +737,47 @@ holds each test's last duration, which is what a time-left estimate would need.
 To decide: what a run reports, where (the terminal, a status file, the event stream, a socket
 or MCP, below), and how often; whether the dots view gains a count and a time left.
 
-### Agents: MCP or another integration (owner, 2026-11-30: "and agents mcp or integration")
+### Agents: verify what you touch (owner, 2026-11-30)
 
-What exists for agents today: `AGENTS.md`, the event stream, `--list-tests-json` and running by
-`file:line` (D-201), `--run-test-id`, JSON from `crucible extensions --json`, and the redundancy
-report planned as text and JSON.
+The owner's words: "and agents mcp or integration", then "the idea is avoid waste too much
+time on test already green … if you modify single element test only that is green the full
+run should not be so slow … do test verify what you touch and also phpstan integration".
 
-What was missing on 2026-11-30: two agent sessions on one machine shared the panel's tests,
-MySQL and services, and only messages between them kept their full runs apart; Crucible has
-no notion of another run in progress.
+The aim is an agent's loop that costs seconds, not minutes. What was seen: an agent writes the
+code, then adds many tests, some of which add nothing, then runs the whole suite for several
+minutes. That run proves again passes that nothing could have changed. The pattern wanted is
+change, then test and verify what was touched, with a full run that stays fast because
+unchanged green results are reused.
 
-To decide: whether Crucible ships an MCP server (`crucible mcp`) or another integration, and
-what it offers, such as listing tests, running a selection by id or line, reading a run's
-progress and its failures, and knowing whether another run is active on the same project.
+Built, and serving that loop:
+
+- `--changed`, `--dirty` and `--related` narrow a run to a diff (D-036).
+- `crucible path:line`, `--list-tests-json` (D-201) and `--run-test-id`.
+- The event stream (`--log-events-json`).
+- `->command()` runs PHPStan as a check inside a run, on the whole project (D-072).
+
+Proposed above, not built:
+
+- The result cache ("Run only when conditions change"). After a change to one test, a full run
+  runs that test and reuses every pass whose world did not change. This is the larger saving.
+- `crucible redundant`, which reports the tests that add nothing.
+
+Missing:
+
+- **One step for "verify what I touched".** Today it is two commands: the tests selected by the
+  change, and PHPStan on the whole project or on files named by hand. There is no single
+  verdict. Narrowing PHPStan to the touched files misses errors the change causes in the files
+  that call them. PHPStan's own result cache already re-analyses only changed files and their
+  dependents, which may make the whole-project analysis fast enough. Not measured on a real
+  project.
+- **Knowing another run is active.** On 2026-11-30 two agent sessions on one machine shared the
+  panel's tests, MySQL and services, and only messages between them kept their full runs apart.
+
+To decide: the shape of "verify what I touched" (an option such as `--dirty` with the PHPStan
+check, or a command of its own); whether PHPStan's paths follow the selection or the project;
+whether the result cache comes first, since it is the larger saving; and whether this is offered
+through an MCP server (`crucible mcp`) or through the CLI and its JSON, which an agent already
+runs.
 
 ### Analysis against the declarations
 
