@@ -128,6 +128,7 @@ final class Supervisor
      * @param list<non-empty-string>  $exceptSuites
      * @param list<non-empty-string>  $suffixes
      * @param list<non-empty-string>  $preload       what each worker requires before discovering its own units (D-180)
+     * @param ?resource               $diagnostics   where the supervisor's own warnings and the workers' stray stderr go; STDERR when null
      */
     public function __construct(
         private readonly Emitter $emitter,
@@ -162,7 +163,20 @@ final class Supervisor
         private readonly array $exceptSuites = [],
         private readonly array $suffixes = [],
         private readonly array $preload = [],
+        private readonly mixed $diagnostics = null,
     ) {}
+
+    /**
+     * The stream for the supervisor's own warnings: STDERR in a run, a
+     * buffer a test reads in a test that drives a supervisor in process,
+     * where STDERR would be the test run's own output.
+     *
+     * @return resource
+     */
+    private function diagnostics(): mixed
+    {
+        return is_resource($this->diagnostics) ? $this->diagnostics : STDERR;
+    }
 
     /**
      * Workers do not inherit the parent's -d flags, so whichever
@@ -562,7 +576,7 @@ final class Supervisor
                         // note about the run is not a test event — it has
                         // no place in the NDJSON contract.
                         foreach ($exported->skipped as $name) {
-                            fwrite(STDERR, sprintf(
+                            fwrite($this->diagnostics(), sprintf(
                                 'Global state was not preserved for %s: no serializer can carry it.' . PHP_EOL,
                                 $name,
                             ));
@@ -697,7 +711,7 @@ final class Supervisor
                         if ($wanted === 0 || $seen >= $wanted) {
                             $this->accounted = false;
 
-                            fwrite(STDERR, sprintf(
+                            fwrite($this->diagnostics(), sprintf(
                                 'Worker started %s, which its unit did not expect; ignored.' . PHP_EOL,
                                 $id,
                             ));
@@ -733,7 +747,7 @@ final class Supervisor
                         if ($seen >= $wanted) {
                             $this->accounted = false;
 
-                            fwrite(STDERR, sprintf(
+                            fwrite($this->diagnostics(), sprintf(
                                 'Worker reported a result for %s that its unit did not expect; ignored.' . PHP_EOL,
                                 $id,
                             ));
@@ -831,7 +845,7 @@ final class Supervisor
                     $this->accounted = false;
                     $this->missingCoverageArtifacts++;
 
-                    fwrite(STDERR, sprintf(
+                    fwrite($this->diagnostics(), sprintf(
                         'Coverage: the worker for %s wrote no artifact to %s; the coverage floor cannot be judged against the whole run.' . PHP_EOL,
                         $expectedCounts[$key] === [] ? 'its unit' : array_key_first($expectedCounts[$key]),
                         $coverageArtifact,
@@ -931,7 +945,7 @@ final class Supervisor
     private function forwardStderr(string $stderr): void
     {
         if ($stderr !== '') {
-            fwrite(STDERR, $stderr);
+            fwrite($this->diagnostics(), $stderr);
         }
     }
 
