@@ -2,6 +2,21 @@
 
 Every release, as it ships. RELEASE.md is the full record of what shipped, each entry traced to its decision record.
 
+## v2.0.0-beta.1 — 2026-11-30
+
+The first pre-release of the 2.0 line: the break behind "foreign names only when declared" and the core's interfaces. The rest of the proposal (Markdown tests, stamps, orchestration, the result cache, redundant tests, editors) lands as its own decisions on 2.x.
+
+- Breaking: PHPUnit and Mockery names load only when `crucible.php` declares `->phpunitCompatibility()` or `->mockeryCompatibility()`; undeclared, a missed name is a configuration error naming the line to add. `migrate-config` writes the declaration. D-200
+- Breaking: a name already loaded refuses its whole alias map; `->mockeryCompatibility()` beside an installed Mockery is refused, where it was skipped, and the doctor says so. D-202
+- Breaking: checks and command gates run before the tests; under `->stopOnFailure()`, `->stopOnError()` or `->stopOnDefect()` a failing one ends the run there. A check that reads its run's output implements `ReadsTestOutput`. D-204
+- The run names the declared names (`Aliased: …`); `crucible doctor` reports declared names in the project's own files; `crucible migrate-names` rewrites them. D-200
+- Crucible runs beside an installed Pest with no flag: `vendor/bin/crucible` holds Pest and its plugins back before the autoloader. D-203
+- A cache written by another Crucible version is flushed; every run writes `.crucible.cache/declared-names.json`, and PHPStan's aliases follow it. D-205, D-206
+- Each test carries its line: `--list-tests-json`, and `crucible path/to/FooTest.php:42`. D-201
+- Fixed: the CLI snapshots on any version but 1.3.2, a Passed tree folding into one line, the Laravel bridge fixture under `--parallel`, `visit()` ignoring `CRUCIBLE_PLAYWRIGHT_ROOT`, a transport test racing its worker, a test's expected warning printed in every full run, `arch()->expect([...])` with a list, the doctor in Crucible's own checkout
+- The same fixes shipped to the 1.x line as v1.5.1; phpstan-crucible's trait coverage fix shipped as v1.0.1
+- Full gate: 2100 tests on Linux / PHP 8.5.13, 2047 passed, 0 failed, 0 errors, 52 skipped (no oracle installs), 1 untested, 3 warnings; Pint, Rector and PHPStan max+strict clean
+
 ## v1.5.0 — 2026-11-26
 
 Thanks to Thomas (lekoala) for the #31 PHPUnit 14 comparison.

@@ -1,6 +1,6 @@
 # Crucible PHP — Released capability
 
-_As of 2026-11-26 (D-001..D-199, 1.5.0). Every entry traces to a `DESIGN.md` decision
+_As of 2026-11-30 (D-001..D-207, 2.0.0-beta.1). Every entry traces to a `DESIGN.md` decision
 record (D-0xx), written before merge. This file is the record of what **shipped** — which is
 now everything that was scoped; `DESIGN.md` holds the reasoning._
 
@@ -11,6 +11,50 @@ copied from it or from any other project. Sole copyright over every line is a pr
 invariant.
 
 ---
+
+## v2.0.0-beta.1 — 2026-11-30
+
+The first pre-release of the 2.0 line. It ships the break and the core's interfaces; every
+other piece of the proposal is its own decision on 2.x.
+
+- **Foreign names only when declared.** D-200. `->phpunitCompatibility()` and
+  `->mockeryCompatibility()` are the only switches that load PHPUnit's and Mockery's names;
+  the automatic "on when the package is absent" default is gone. An undeclared missed name
+  is a configuration error naming the line to add, `migrate-config` writes it, and the run
+  names what it declared (`Aliased: …`). The project's own files import Crucible's names;
+  `crucible doctor` reports what still names a foreign one, and `crucible migrate-names`
+  rewrites it (`--auto-fix`, `--revert`).
+- **One rule for every alias map.** D-202. A name already loaded refuses the whole map, so
+  nothing is half-aliased. Beside an installed Mockery the declaration is refused rather
+  than skipped, and the doctor says so first.
+- **Pest beside Crucible.** D-203. The `crucible` script marks Pest's family as loaded in
+  Composer's guard before the autoloader, so `vendor/bin/crucible` runs a real Pest project
+  with its Laravel plugin, serial and `--parallel 2`, with no `-d auto_prepend_file`.
+- **Checks before the tests.** D-204. Command gates and checks run after `run:start`; the
+  existing stop options decide whether a failure ends the run there. A check that reads what
+  this run's tests produce declares it (`ReadsTestOutput`) and runs after them.
+- **The cache prepared for analysis.** D-205, D-206. A cache another Crucible version wrote
+  is flushed; every run writes `.crucible.cache/declared-names.json`, and PHPStan's
+  bootstrap aliases only what it declares. With no file, D-049's loadability rule stands.
+- **A location on every test.** D-201. `--list-tests-json` lists each test's id and
+  `file:line`; `crucible path/to/FooTest.php:42` runs it. `--list-tests` and
+  `--list-tests-xml` are unchanged.
+- **The Pest vocabulary declares itself.** D-207. A `.pest.php` (or `*.crucible.php`) file
+  says which vocabulary it is written in; there is no `->pestFunctions()`, and the Pest
+  plugin names load with the vocabulary.
+- **The fixes that belong to both lines.** v1.5.1: `arch()->expect([...])` and
+  `->ignoring([...])` take a list, `visit()` honors `CRUCIBLE_PLAYWRIGHT_ROOT`, the Passed
+  tree cannot fold away, `crucible doctor` knows its own checkout, the supervisor's
+  diagnostics have a stream, the Laravel fixture clears the parallel variables, the CLI
+  snapshots normalize the banner's version. phpstan-crucible v1.0.1: a trait's method is
+  judged by its own file's coverage.
+
+The full oracle gate on this tree is the handoff's: macOS, PHP 8.5.12, every oracle
+installed — 2098 tests, 2089 passed, 0 failed, 0 errors; 6 skips, 3 untested, 3 warnings;
+`composer conformance`, `analyse:oracles`, `lint`, `refactor:check` and `analyse` clean; a
+3,583-test Laravel app and a real Pest 5.3.7 project pass. This checkout's own gate on
+Linux / PHP 8.5.13: 2100 tests, 2047 passed, 0 failed, 0 errors, 52 skipped (no oracle
+installs), 1 untested, 3 warnings; Pint, Rector and PHPStan max+strict clean.
 
 ## v1.5.0 — 2026-11-26
 

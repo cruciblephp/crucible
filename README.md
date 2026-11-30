@@ -9,7 +9,9 @@ suites, engineered like the best runners of other ecosystems.**
 
 ## Versioning and the v2 proposal
 
-**v1 is in maintenance: bug fixes only.** No new features land on the 1.x line.
+**v1 is in maintenance: bug fixes only.** The `v1` branch (also published as `1.x`) carries the
+maintenance releases; `main` carries the v2 work, which ships as pre-releases until 2.0 is
+stable. No new features land on the 1.x line.
 
 **v1's drop-in mode was a proof, not a direction.** To show that one engine could run
 real suites unchanged (Monolog, phpcpd, a Laravel app), v1 stands in for PHPUnit and
@@ -17,15 +19,16 @@ Mockery: it aliases their class names whenever the real package is absent. That 
 the engine. It is also Crucible deciding, from what is installed, to occupy other
 projects' namespaces, and that is not how Crucible should work with them.
 
-**v2 is a proposal, and it breaks that on purpose.** Crucible claims a foreign name only
-when `crucible.php` declares it, and only for code the project cannot edit, such as a
-framework whose base class names PHPUnit's TestCase. Nothing is written to `vendor/`. The
-project's own tests import Crucible's names; a suite that needs real PHPUnit or Pest can
-keep them, and Crucible runs the real binary and folds its results into the same run, as
-it already does for Vitest. 2.0 is that break and the core's interfaces; the rest of the
-proposal (code samples in Markdown docs that run as tests and stamp their own results,
-the result cache, editor clients) lands as its own decisions on 2.x.
-[proposal-v2.md](proposal-v2.md) explains the change.
+**v2 is in pre-release, and it breaks that on purpose.** `v2.0.0-beta.1` is the first
+pre-release on `main`. Crucible claims a foreign name only when `crucible.php` declares it,
+and only for code the project cannot edit, such as a framework whose base class names
+PHPUnit's TestCase. Nothing is written to `vendor/`. The project's own tests import
+Crucible's names; a suite that needs real PHPUnit or Pest can keep them, and Crucible runs
+the real binary and folds its results into the same run, as it already does for Vitest.
+2.0 is that break and the core's interfaces; the rest of the proposal (code samples in
+Markdown docs that run as tests and stamp their own results, the result cache, editor
+clients) lands as its own decisions on 2.x. [proposal-v2.md](proposal-v2.md) explains the
+change.
 
 ```bash
 composer require --dev cruciblephp/crucible
