@@ -70,6 +70,9 @@ function copyProject(string $from, string $to): void
 function normalise(string $text, string $project, string $root): string
 {
     $text = \str_replace([$project, $root], ['<project>', '<crucible>'], $text);
+    // The banner's version moves with every release, not with behavior: recorded
+    // at 1.3.2, all 42 cases failed on 1.5.0 for that line alone.
+    $text = (string) \preg_replace('/^crucible \d+\.\d+\.\d+\S* by /m', 'crucible <version> by ', $text);
     $text = (string) \preg_replace('/\d+\.\d+ ?(m?s)\b/', '<t>$1', $text);
     $text = (string) \preg_replace('/[█▏▎▍▌▋▊▉·]+/u', '<bar>', $text);
     $text = \sortTreeRows($text);
