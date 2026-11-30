@@ -68,6 +68,10 @@ final readonly class DoctorCommand
 
         if (is_file($workingDirectory->path . '/vendor/bin/crucible')) {
             $line('ok', 'vendor/bin/crucible is installed.');
+        } elseif ($this->isCruciblesOwnCheckout($workingDirectory)) {
+            // Crucible's own repository runs itself through ./crucible: it is
+            // the package, not a project that installs it.
+            $line('ok', 'This is Crucible\'s own checkout; its binary is ./crucible.');
         } else {
             $line('problem', 'vendor/bin/crucible is missing — run composer install in this project.');
         }
@@ -170,5 +174,16 @@ final readonly class DoctorCommand
         ));
 
         return $problems === 0 ? 0 : 1;
+    }
+
+    private function isCruciblesOwnCheckout(WorkingDirectory $workingDirectory): bool
+    {
+        $manifest = is_file($workingDirectory->path . '/composer.json')
+            ? json_decode((string) file_get_contents($workingDirectory->path . '/composer.json'), true)
+            : null;
+
+        return is_array($manifest)
+            && ($manifest['name'] ?? null) === 'cruciblephp/crucible'
+            && is_file($workingDirectory->path . '/crucible');
     }
 }

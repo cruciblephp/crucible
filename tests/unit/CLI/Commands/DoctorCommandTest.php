@@ -17,6 +17,7 @@ use LucianoPereira\Crucible\Console\Terminal\FakeTerminal;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use LucianoPereira\Crucible\Framework\TestCase;
 
+use function dirname;
 use function file_exists;
 use function file_put_contents;
 use function in_array;
@@ -116,6 +117,34 @@ final class DoctorCommandTest extends TestCase
 
         self::assertSame(1, $exit);
         self::assertStringContainsString('disables package discovery', $output);
+    }
+
+    /** Found dogfooding the doctor on this repository: it is the package, so it has no vendor/bin/crucible. */
+    public function testCruciblesOwnCheckoutRunsThroughItsOwnBinary(): void
+    {
+        unlink($this->dir . '/vendor/bin/crucible');
+        $this->write('crucible', "#!/usr/bin/env php\n");
+
+        [, $output] = $this->doctor([]);
+        self::assertStringContainsString('vendor/bin/crucible is missing', $output, 'a project that installs Crucible still needs vendor/bin/crucible');
+
+        Runtime::setTerminal(new FakeTerminal(interactive: false));
+        $this->write('composer.json', '{"name":"cruciblephp/crucible"}');
+
+        [, $output] = $this->doctor([]);
+        self::assertStringContainsString('This is Crucible\'s own checkout; its binary is ./crucible.', $output);
+        self::assertStringNotContainsString('vendor/bin/crucible is missing', $output);
+    }
+
+    private function write(string $relative, string $contents): void
+    {
+        $path = $this->dir . '/' . $relative;
+
+        if (!is_dir(dirname($path))) {
+            mkdir(dirname($path), 0o777, true);
+        }
+
+        file_put_contents($path, $contents);
     }
 
     /**
