@@ -172,6 +172,23 @@ final class WorkerEventTransportTest extends TestCase
             'fwrite(STDERR, ' . var_export(WorkerProcess::EVENT_MARKER, true) . ' . "{\"event\":\"test:start\"");',
         );
 
+        // Read until the worker has exited and its last bytes are in, so the
+        // partial frame is buffered when nextLine() answers, not merely unwritten.
+        // Asking at once proved nothing, and close() then shut the pipes before
+        // the child wrote: its broken-pipe notice, displayed on a closed stdout,
+        // ended it with 255 wherever display_errors is on.
+        $deadline = microtime(true) + 5.0;
+
+        while (!$worker->atEof()) {
+            self::assertNull($worker->nextLine(), 'An incomplete frame is not a line.');
+
+            if (microtime(true) > $deadline) {
+                self::fail('The worker did not exit.');
+            }
+
+            usleep(5_000);
+        }
+
         self::assertNull($worker->nextLine(), 'An incomplete frame is not a line.');
         self::assertSame(3, $worker->close(), 'The transport never blocks or hangs on a partial frame.');
     }
