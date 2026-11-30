@@ -106,6 +106,26 @@ final class ArchRuleTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    /**
+     * Pest's documented spelling passes lists: `arch()->expect([...])` and
+     * `->ignoring([...])`. A list was a TypeError that ended the run.
+     */
+    public function testListsCountAsTheirNames(): void
+    {
+        $this->rule()
+            ->expect(['LucianoPereira\Crucible\Impact', 'LucianoPereira\Crucible\Event'])
+            ->ignoring([
+                \LucianoPereira\Crucible\Impact\DependencyGraph::class,
+                \LucianoPereira\Crucible\Impact\DependencyIndex::class,
+                \LucianoPereira\Crucible\Impact\ReferenceScanner::class,
+                \LucianoPereira\Crucible\Impact\ImpactReason::class,
+            ])
+            ->toUseStrictTypes()
+            ->assert();
+
+        $this->addToAssertionCount(1);
+    }
+
     public function testWildcardsMatchWithinAndAcrossSegments(): void
     {
         $single = new ArchitectureUniverse(new Source(includeDirectories: ['src']), new WorkingDirectory(dirname(__DIR__, 3)));
