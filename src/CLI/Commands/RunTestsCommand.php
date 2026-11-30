@@ -62,6 +62,8 @@ use LucianoPereira\Crucible\Extension\AroundEachTest;
 use LucianoPereira\Crucible\Extension\Check;
 use LucianoPereira\Crucible\Extension\CheckRunner;
 use LucianoPereira\Crucible\Extension\Extension;
+use LucianoPereira\Crucible\Extension\ReadsTestOutput;
+use LucianoPereira\Crucible\Extension\TestOutput;
 use LucianoPereira\Crucible\Filesystem\AtomicFile;
 use LucianoPereira\Crucible\Filesystem\OutputFile;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
@@ -1242,9 +1244,10 @@ final class RunTestsCommand
         );
         $summary = null;
 
-        // Run-scoped checks run inside the run bracket via the runner's
-        // after-tests hook, so their CheckFinished events precede
-        // run:finish. Null when none are configured.
+        // Run-scoped checks run inside the run bracket. Static ones go first,
+        // right after run:start: a static failure makes the tests' verdict
+        // worth little, and under a stop option the run ends there (D-204).
+        // A check that reads what this run's tests produce goes after them.
         $checks = array_values(array_filter(
             $extensions,
             static fn(Extension $extension): bool => $extension instanceof Check,
@@ -1257,11 +1260,50 @@ final class RunTestsCommand
             $checks[] = new ObservedTypesCheck($typeCache);
         }
 
-        $afterTests = $configuration->commandGates === [] && $checks === [] && $vitest === [] && $types === []
+        $produced = [];
+
+        if ($coverageDirectory !== null) {
+            $produced[] = TestOutput::Coverage;
+        }
+
+        if ($options->observeTypes) {
+            $produced[] = TestOutput::ObservedTypes;
+        }
+
+        $staticChecks = [];
+        $afterChecks  = [];
+
+        foreach ($checks as $check) {
+            $readsThisRun = $check instanceof ReadsTestOutput
+                && array_filter($check->reads(), static fn(TestOutput $output): bool => in_array($output, $produced, true)) !== [];
+
+            if ($readsThisRun) {
+                $afterChecks[] = $check;
+            } else {
+                $staticChecks[] = $check;
+            }
+        }
+
+        $stopOn             = $runnerOptions->stopOn();
+        $stoppedBeforeTests = false;
+
+        $beforeTests = $configuration->commandGates === [] && $staticChecks === []
             ? null
-            : static function () use ($emitter, $configuration, $checks, $vitest, $types, $typeCache, $workingDirectory): ?RunSummary {
+            : static function () use ($emitter, $configuration, $staticChecks, $workingDirectory, $stopOn, &$stoppedBeforeTests): bool {
+                foreach ((new CheckRunner($emitter))->run($configuration->commandGates, $staticChecks, $workingDirectory) as $outcome) {
+                    if ($stopOn->matches($outcome)) {
+                        $stoppedBeforeTests = true;
+                    }
+                }
+
+                return $stoppedBeforeTests;
+            };
+
+        $afterTests = $afterChecks === [] && $vitest === [] && $types === []
+            ? null
+            : static function () use ($emitter, $afterChecks, $vitest, $types, $typeCache, $workingDirectory): ?RunSummary {
                 // JS tests and type tests are tests: their test:finish
-                // events lead, then the run-scoped checks' check:finish.
+                // events lead, then the checks that read this run's output.
                 // Their deltas fold into the tally; checks vote the exit
                 // code instead.
                 $delta = $vitest === [] ? null : (new VitestRunner($emitter))->run($vitest, $workingDirectory);
@@ -1271,7 +1313,7 @@ final class RunTestsCommand
                     $delta = $delta instanceof RunSummary ? $delta->plus($typed) : $typed;
                 }
 
-                (new CheckRunner($emitter))->run($configuration->commandGates, $checks, $workingDirectory);
+                (new CheckRunner($emitter))->run([], $afterChecks, $workingDirectory);
 
                 return $delta;
             };
@@ -1328,10 +1370,10 @@ final class RunTestsCommand
                 preload: $workerDiscovery->preload,
             );
 
-            $summary                  = $supervisor->run($groups, $afterTests);
+            $summary                  = $supervisor->run($groups, $afterTests, $beforeTests);
             $missingCoverageArtifacts = $supervisor->missingCoverageArtifacts();
         } else {
-            $summary = $runner->run($groups, $afterTests);
+            $summary = $runner->run($groups, $afterTests, $beforeTests);
         }
 
         // Apply buffered inline-snapshot rewrites (D-076) once the run
@@ -1430,6 +1472,19 @@ final class RunTestsCommand
         // bracket and rode the stream; here we print their separate
         // tally and let a failing one vote the exit code with its reason.
         $checkFailed = $postRun->printChecks($checkLog);
+
+        if ($stoppedBeforeTests) {
+            $planned = 0;
+
+            foreach ($groups as $group) {
+                $planned += count($group->tests);
+            }
+
+            printf(
+                'Tests not run: %d. A check failed before them, and the stop options end the run there.' . PHP_EOL,
+                $planned,
+            );
+        }
 
         if ($options->noOutput) {
             ob_end_clean();

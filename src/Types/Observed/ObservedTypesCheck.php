@@ -13,7 +13,8 @@ namespace LucianoPereira\Crucible\Types\Observed;
 use LucianoPereira\Crucible\Coverage\CacheManifest;
 use LucianoPereira\Crucible\Extension\Artifact\Artifact;
 use LucianoPereira\Crucible\Extension\Artifact\Claim;
-use LucianoPereira\Crucible\Extension\Check;
+use LucianoPereira\Crucible\Extension\ReadsTestOutput;
+use LucianoPereira\Crucible\Extension\TestOutput;
 use LucianoPereira\Crucible\Filesystem\AtomicFile;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 
@@ -33,7 +34,7 @@ use const JSON_UNESCAPED_SLASHES;
  * that value. Presented as the count of such slots against zero; writes
  * what every slot received as `observed-types.json` beside it.
  */
-final readonly class ObservedTypesCheck implements Check
+final readonly class ObservedTypesCheck implements ReadsTestOutput
 {
     public const int VERSION = 1;
 
@@ -41,6 +42,12 @@ final readonly class ObservedTypesCheck implements Check
 
     /** @param non-empty-string $cacheDirectory absolute */
     public function __construct(private string $cacheDirectory) {}
+
+    /** It judges what this run's tests were seen passing, so it runs after them (D-204). */
+    public function reads(): array
+    {
+        return [TestOutput::ObservedTypes];
+    }
 
     public function label(): string
     {

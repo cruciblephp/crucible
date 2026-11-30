@@ -31,8 +31,9 @@ use function var_export;
  * requirement per kind — `code === 0` for an {@see ExitStatus},
  * `actual === expected` for a {@see Claim} — and emits a run-scoped
  * {@see CheckFinished} with the outcome and a named reason. Called from
- * the runner's after-tests hook, so its events land inside the run
- * bracket, before `run:finish`.
+ * the runner's before-tests hook for static checks and its after-tests
+ * hook for the ones that read the tests' output (D-204), so its events
+ * land inside the run bracket.
  */
 final readonly class CheckRunner
 {
@@ -44,19 +45,29 @@ final readonly class CheckRunner
     /**
      * @param list<CommandGate> $gates
      * @param list<Check>       $checks
+     *
+     * @return list<Outcome> each check's outcome, in the order run
      */
-    public function run(array $gates, array $checks, WorkingDirectory $workingDirectory): void
+    public function run(array $gates, array $checks, WorkingDirectory $workingDirectory): array
     {
+        $outcomes = [];
+
         foreach ($gates as $gate) {
             $status             = $this->runner->run($gate, $workingDirectory);
             [$outcome, $reason] = $this->judgeStatus($status, $gate);
+            $outcomes[]         = $outcome;
 
             $this->emitter->emit(new CheckFinished($gate->label, $outcome, $status->duration, $reason));
         }
 
         foreach ($checks as $check) {
-            $this->emitter->emit($this->inspect($check, $workingDirectory));
+            $finished   = $this->inspect($check, $workingDirectory);
+            $outcomes[] = $finished->outcome;
+
+            $this->emitter->emit($finished);
         }
+
+        return $outcomes;
     }
 
     private function inspect(Check $check, WorkingDirectory $workingDirectory): CheckFinished

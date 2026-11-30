@@ -8066,3 +8066,37 @@ Without the release, the same test fails: `Method [toBeProbe] does not exist`.
 this branch path-installed runs a `.pest.php` file through plain `vendor/bin/crucible`, serial
 and `--parallel 2`: 4 passed, with `Pest\Laravel\get()` declared by the real plugin. On 1.5.0
 the same project was refused unless run with `-d auto_prepend_file`.
+
+### D-204: checks run before the tests, ordered by what they read
+
+D-072 put every run-scoped check after the tests, so a PHPStan error was reported minutes
+after it could have been, under tests whose verdict it made worth little. The owner's review
+(proposal-v2.md, "Foreign names, the run order and analysis"): "no sense to run step 2 when
+step 1 fails", with the existing stop options deciding, "config based".
+
+- **Before the tests.** Command gates and checks run right after `run:start`, through a
+  before-tests hook both runners call, sequential and supervisor alike. Their `check:finish`
+  events lead the stream.
+- **The stop options decide.** A check's outcome is matched by the same `StopOn` the tests
+  are: `->stopOnFailure()` stops on a failed check, `->stopOnError()` on an errored one,
+  `->stopOnDefect()` on both. Matched, the run ends before any test: no `test:start`, no
+  after-tests work, `run:finish` with an empty tally and `complete` false, and after the
+  checks' own tally the run prints `Tests not run: N. A check failed before them, and the
+  stop options end the run there.` Exit 1, as a failed check already votes. No new option.
+- **Ordered by input, as build tools do.** A check that reads what this run's tests produce
+  implements `ReadsTestOutput` and names it (`TestOutput::Coverage`, `::ObservedTypes`). It
+  runs after the tests when this run produces that output, and before them otherwise, on the
+  last run's. `ObservedTypesCheck` reads `ObservedTypes`, which only `--observe-types`
+  produces, so it always runs after. The Vitest fold-in and type tests are tests and stay
+  after.
+
+The event order changes for every run with a check: `check:finish` now precedes the tests'
+events. D-072's "inside the run bracket" and its `complete` rule are unchanged.
+
+✓ `StaticChecksFirstTest` runs the real binary on a project with one passing test and a
+command gate, read from `--log-events-json`: a failing gate's `check:finish` comes before
+`test:start` and the run exits 1; under `->stopOnFailure()` the stream is run:start,
+check:finish, run:finish and the run says `Tests not run: 1`; `--parallel 2` under
+`->stopOnDefect()` stops the same way; a passing gate under a stop option lets the test run.
+Against the code before this entry the first case reads run:start, test:start, test:finish,
+check:finish, run:finish.

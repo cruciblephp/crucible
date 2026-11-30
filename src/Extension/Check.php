@@ -15,9 +15,13 @@ use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 
 /**
  * The check role (D-078): an extension that inspects the whole project
- * once, after the suite, and presents a run-scoped {@see Artifact} for
- * Crucible to test — the in-process, PHP-native tier of the check surface
- * ({@see CommandGate} is the shell tier for tools with no PHP API).
+ * once and presents a run-scoped {@see Artifact} for Crucible to test — the
+ * in-process, PHP-native tier of the check surface ({@see CommandGate} is
+ * the shell tier for tools with no PHP API).
+ *
+ * A check runs before the tests, right after `run:start` (D-204); one that
+ * reads what this run's tests produce says so ({@see ReadsTestOutput}) and
+ * runs after them.
  *
  * A check never decides its own verdict. It hands over facts — a
  * {@see Artifact\Claim} of what it observed against what it expected —
@@ -34,9 +38,9 @@ interface Check extends Extension
     public function label(): string;
 
     /**
-     * Inspect the project and present the facts. Runs once, after the
-     * suite; throwing is a checked error, not a crash (Crucible records it).
-     *
+     * Inspect the project and present the facts. Runs once, before the
+     * tests unless it reads their output (D-204); throwing is a checked
+     * error, not a crash (Crucible records it).
      */
     public function inspect(WorkingDirectory $workingDirectory): Artifact;
 }

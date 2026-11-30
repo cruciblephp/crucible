@@ -108,8 +108,11 @@ final readonly class TestRunner
      * @param ?callable(): ?RunSummary $afterTests run-scoped work emitted inside the run (checks, and the Vitest fold-in returning its count delta)
      *                                      bracket — after the suite, before RunFinished, so their
      *                                      events precede the last event of the stream
+     * @param ?callable(): bool $beforeTests the static checks, after run:start and before any test (D-204);
+     *                                       true stops the run there, and neither the tests nor
+     *                                       the after-tests work runs
      */
-    public function run(array $groups, ?callable $afterTests = null): RunSummary
+    public function run(array $groups, ?callable $afterTests = null, ?callable $beforeTests = null): RunSummary
     {
         $started = hrtime(true);
 
@@ -120,6 +123,12 @@ final readonly class TestRunner
         }
 
         $this->emitter->emit(new RunStarted(tests: $planned));
+
+        if ($beforeTests !== null && $beforeTests()) {
+            $this->emitter->emit(new RunFinished(new RunSummary(), (hrtime(true) - $started) / 1e9, false));
+
+            return new RunSummary();
+        }
 
         $summary = $this->execute($groups);
 

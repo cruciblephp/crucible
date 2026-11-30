@@ -211,8 +211,10 @@ final class Supervisor
      * @param list<TestGroup>  $groups     already scheduled
      * @param ?callable(): ?RunSummary $afterTests run-scoped work emitted inside the run (checks, and the Vitest fold-in returning its count delta)
      *                                      bracket — after the workers, before RunFinished
+     * @param ?callable(): bool $beforeTests the static checks, after run:start and before any worker (D-204);
+     *                                       true stops the run there, as the sequential runner does
      */
-    public function run(array $groups, ?callable $afterTests = null): RunSummary
+    public function run(array $groups, ?callable $afterTests = null, ?callable $beforeTests = null): RunSummary
     {
         $started = hrtime(true);
 
@@ -226,6 +228,12 @@ final class Supervisor
         // showing progress against a total must not lose it because the
         // run happened to be parallel.
         $this->emitter->emit(new RunStarted(tests: $planned));
+
+        if ($beforeTests !== null && $beforeTests()) {
+            $this->emitter->emit(new RunFinished(new RunSummary(), (hrtime(true) - $started) / 1e9, false));
+
+            return new RunSummary();
+        }
 
         [$inProcess, $units] = $this->plan($groups);
 
