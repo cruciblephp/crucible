@@ -30,6 +30,7 @@ use LucianoPereira\Crucible\CLI\PostRunReport;
 use LucianoPereira\Crucible\Clock\Clock;
 use LucianoPereira\Crucible\Clock\SourceDateEpoch;
 use LucianoPereira\Crucible\Clock\SystemClock;
+use LucianoPereira\Crucible\Compat\DeclaredNamesFile;
 use LucianoPereira\Crucible\Compat\ForeignNames;
 use LucianoPereira\Crucible\Compat\PhpUnitCompatibility;
 use LucianoPereira\Crucible\Configuration\Configuration;
@@ -44,6 +45,7 @@ use LucianoPereira\Crucible\Console\Output\CliOutput;
 use LucianoPereira\Crucible\Console\Runtime\Runtime;
 use LucianoPereira\Crucible\Console\Style\Style as ConsoleStyle;
 use LucianoPereira\Crucible\Console\Terminal\Capabilities;
+use LucianoPereira\Crucible\Coverage\CacheManifest;
 use LucianoPereira\Crucible\Coverage\CoverageCollector;
 use LucianoPereira\Crucible\Coverage\CoverageMap;
 use LucianoPereira\Crucible\Coverage\CoverageTargetSet;
@@ -116,6 +118,7 @@ use LucianoPereira\Crucible\Types\Observed\ObservedRun;
 use LucianoPereira\Crucible\Types\Observed\ObservedTypesCheck;
 use LucianoPereira\Crucible\Types\TypeTestRunner;
 use LucianoPereira\Crucible\Types\TypeTestSuite;
+use LucianoPereira\Crucible\Version;
 use LucianoPereira\Crucible\Vitest\VitestRunner;
 use LucianoPereira\Crucible\Vitest\VitestSuite;
 use ReflectionClass;
@@ -996,6 +999,17 @@ final class RunTestsCommand
 
             return 0;
         }
+
+        // Prepare, before any check reads the cache (D-205): what another
+        // Crucible wrote is flushed, and the declarations are written as data.
+        $cachePath = $workingDirectory->absolute($cacheDirectory);
+        $flushed   = CacheManifest::flushOtherVersion($cachePath);
+
+        if ($flushed !== null) {
+            CliOutput::line(sprintf('Cache written by Crucible %s, flushed for %s.', $flushed, Version::NUMBER));
+        }
+
+        DeclaredNamesFile::write($cachePath, $configuration);
 
         if ($wipExcluded > 0) {
             CliOutput::line(sprintf(

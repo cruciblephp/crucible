@@ -8100,3 +8100,27 @@ check:finish, run:finish and the run says `Tests not run: 1`; `--parallel 2` und
 `->stopOnDefect()` stops the same way; a passing gate under a stop option lets the test run.
 Against the code before this entry the first case reads run:start, test:start, test:finish,
 check:finish, run:finish.
+
+### D-205: a run prepares the cache: another version's artifacts flushed, the declarations written
+
+Two facts a tool outside the run needs, written where it reads (proposal-v2.md, "Foreign
+names, the run order and analysis").
+
+- **Another version's cache is flushed.** `manifest.json` has recorded its writer since D-161,
+  and nothing read it: on the panel this proposal was reviewed from, the cache was written by
+  1.4.6 and read under 1.5.0, its 4.3 MB of coverage trusted by its hashes. A run whose
+  version differs removes every artifact the manifest lists, and the manifest, and says
+  `Cache written by Crucible X, flushed for Y.` Files the manifest does not list, the result
+  cache and the dependency index among them, are not touched: they carry their own keys.
+- **The declarations are data.** `declared-names.json` (version 1) holds the declared names
+  by their `ForeignNames` value, sorted, and the manifest lists it. PHPStan cannot run
+  `crucible.php`; it can read this. It is rewritten only when the declarations change, so a
+  reader that tracks the file re-reads it only then.
+- **Before the checks, after a listing.** Both happen once the selection is known and before
+  any check runs, so a check in the same run reads this run's declarations. A listing
+  returns before them and writes nothing (D-201's listing is a question, not a run).
+
+✓ `CachePrepareTest` on the real binary: a run with `->phpunitCompatibility()` writes
+`{"version":1,"declared":["phpunit"]}` and the manifest lists it; a manifest written by
+"0.0.1" has its listed `coverage-lines.json` removed, an unlisted file kept, the line said, and
+the new manifest names this version; `--list-tests` writes no declarations.

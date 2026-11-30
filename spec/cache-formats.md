@@ -125,6 +125,32 @@ What each function of the source received and returned during a `--observe-types
   read to its first 16 elements and three levels deep. A slot keeps at most 24 distinct types.
 - Variadic parameters, generators and closures are not recorded.
 
+## declared-names.json, version 1
+
+The foreign names `crucible.php` declares (D-200, D-205), for a tool that cannot run
+`crucible.php`, PHPStan's extension first among them. Written by every run before its checks,
+and rewritten only when the declarations change.
+
+```json
+{
+    "version": 1,
+    "declared": ["mockery", "phpunit"]
+}
+```
+
+- `declared`: each declaration's name, sorted: `phpunit` for `->phpunitCompatibility()`,
+  `mockery` for `->mockeryCompatibility()`. A name this version does not know is read as not
+  declared.
+- No file means no run has written one yet, which is not the same as nothing declared: a
+  reader says so instead of reading it as empty.
+
+## A cache another Crucible wrote
+
+`manifest.json` names its writer. A run whose version differs removes every artifact the
+manifest lists, and the manifest, before it reads or writes any of them, and says so: what
+another version wrote is not this one's to vouch for, while a reader would trust it by its
+hashes. Files the manifest does not list are not touched.
+
 ## mutation-verdicts.ndjson
 
 Not versioned, and not for other tools to rely on yet: one JSON object per line, appended as
