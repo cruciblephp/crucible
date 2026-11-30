@@ -168,6 +168,41 @@ final class DeclaredNamesTest extends TestCase
         self::assertStringNotContainsString('Aliased:', $stdout);
     }
 
+    /**
+     * The same miss inside a test body, after discovery: the test errors, and its error
+     * carries the line to add, as discovery's does.
+     */
+    public function testAMissInsideATestBodyNamesItsDeclaration(): void
+    {
+        $this->configure('');
+        file_put_contents($this->project . '/tests/BodyMissTest.php', <<<'SOURCE'
+            <?php
+
+            declare(strict_types=1);
+
+            use LucianoPereira\Crucible\Framework\TestCase;
+
+            final class BodyMissTest extends TestCase
+            {
+                public function testMockery(): void
+                {
+                    \Mockery::mock(\stdClass::class);
+                }
+
+                public function testPhpUnit(): void
+                {
+                    new \PHPUnit\Framework\Constraint\LogicalNot(null);
+                }
+            }
+            SOURCE);
+
+        [$exit, $stdout] = $this->crucible();
+
+        self::assertSame(2, $exit, 'Both tests error: ' . $stdout);
+        self::assertStringContainsString("Class \"Mockery\" not found\nCrucible answers that name only when crucible.php declares ->mockeryCompatibility().", $stdout);
+        self::assertStringContainsString("Class \"PHPUnit\\Framework\\Constraint\\LogicalNot\" not found\nCrucible answers that name only when crucible.php declares ->phpunitCompatibility().", $stdout);
+    }
+
     /** A name no declaration answers is not this rule's to explain: PHP's own fatal stands. */
     public function testAnUnrelatedMissingClassIsLeftToPhp(): void
     {

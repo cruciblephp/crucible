@@ -7897,7 +7897,10 @@ behind `class_exists()`, and the rest only for `artisan test --parallel` on the 
   error: the message PHP gave, the file being loaded, where the name was asked for, and the
   line to add. Discovery reports it and exits 2 ("could not proceed"). The hint rides on the
   error PHP already threw; nothing throws from an autoloader, because `class_exists()` runs
-  the autoloaders (✓ measured) and vendor code probes with it.
+  the autoloaders (✓ measured) and vendor code probes with it. A test body that meets the
+  same miss after discovery (`Mockery::mock()`, `new \PHPUnit\Framework\Constraint\…`)
+  errors as before, and its reported error carries the same line (`TestRunner`'s failure,
+  from `UndeclaredName::hint()`), so the fix reads the same wherever it shows.
 - **One map each.** `PhpUnitCompatibility::aliases()` and the new `MockeryCompatibility::aliases()`
   are the one home of their names: the aliases, the named error and `stubs/phpunit.php`
   (D-177) all read them. `shouldAutoEnable()` is gone from both.
@@ -7940,7 +7943,9 @@ shutdown note follows; declared, the same suite passes; an unrelated missing cla
 PHP. Against the source before this change the three undeclared cases fail (the automatic
 aliases ran them, exit 0). `XmlMigratorTest` pins the declaration in every migrated file.
 The same test pins the header line for one declaration, for both, and its absence on a suite
-of Crucible's own names. `DoctorCommandTest` pins a declared import, a group import, an
+of Crucible's own names, and a Mockery and a PHPUnit miss inside test bodies, each error
+naming its declaration (without the change the errors read `Class "Mockery" not found` and
+nothing more). `DoctorCommandTest` pins a declared import, a group import, an
 `autoload-dev` helper, a name in a comment or string (not a use), Mockery with and without
 the real package, an undeclared name (not the doctor's to flag) and an unloadable
 configuration (a note). `MigrateNamesCommandTest` pins the listing (nothing written), the

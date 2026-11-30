@@ -41,25 +41,38 @@ final class UndeclaredName
      */
     public static function from(Error $error, string $file, WorkingDirectory $workingDirectory): ?ConfigurationException
     {
+        $hint = self::hint($error);
+
+        if ($hint === null) {
+            return null;
+        }
+
+        return new ConfigurationException(sprintf(
+            '%s, loading %s (at %s:%d).' . PHP_EOL . '%s',
+            $error->getMessage(),
+            $workingDirectory->relative($file),
+            $workingDirectory->relative($error->getFile()),
+            $error->getLine(),
+            $hint,
+        ), previous: $error);
+    }
+
+    /**
+     * The line that says which declaration answers the missing name, or null
+     * when no declaration does. Discovery raises it as a configuration error;
+     * a test body that meets the same miss gets it under its own error.
+     *
+     * @return ?non-empty-string
+     */
+    public static function hint(Error $error): ?string
+    {
         if (preg_match('/^(?:Class|Interface|Trait) "([^"]+)" not found$/', $error->getMessage(), $match) !== 1) {
             return null;
         }
 
         $declaration = self::declarationFor($match[1]);
 
-        if ($declaration === null) {
-            return null;
-        }
-
-        return new ConfigurationException(sprintf(
-            '%s, loading %s (at %s:%d).' . PHP_EOL
-            . 'Crucible answers that name only when crucible.php declares %s.',
-            $error->getMessage(),
-            $workingDirectory->relative($file),
-            $workingDirectory->relative($error->getFile()),
-            $error->getLine(),
-            $declaration,
-        ), previous: $error);
+        return $declaration === null ? null : sprintf('Crucible answers that name only when crucible.php declares %s.', $declaration);
     }
 
     /**

@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace LucianoPereira\Crucible\Runner;
 
 use Closure;
+use Error;
 use LucianoPereira\Crucible\Assert\Assert;
 use LucianoPereira\Crucible\Assert\AssertionFailedError;
 use LucianoPereira\Crucible\Attributes\BackupGlobals;
@@ -23,6 +24,7 @@ use LucianoPereira\Crucible\Attributes\Quarantined;
 use LucianoPereira\Crucible\Attributes\Retry;
 use LucianoPereira\Crucible\Attributes\Todo;
 use LucianoPereira\Crucible\Browser\Browsing;
+use LucianoPereira\Crucible\Compat\UndeclaredName;
 use LucianoPereira\Crucible\Coverage\CoverageCollector;
 use LucianoPereira\Crucible\Coverage\CoverageWindow;
 use LucianoPereira\Crucible\Coverage\CoversTargets;
@@ -68,6 +70,8 @@ use function sprintf;
 use function str_contains;
 use function trim;
 use function usleep;
+
+use const PHP_EOL;
 
 /**
  * Walking-skeleton runner: sequential, in-process, single-threaded.
@@ -898,6 +902,14 @@ final readonly class TestRunner
         }
 
         $message = $throwable->getMessage() !== '' ? $throwable->getMessage() : $throwable::class;
+
+        // A foreign name the test body met undeclared (D-200): the same line
+        // discovery's error carries, so the fix reads the same wherever it shows.
+        $hint = $throwable instanceof Error ? UndeclaredName::hint($throwable) : null;
+
+        if ($hint !== null) {
+            $message .= PHP_EOL . $hint;
+        }
 
         if ($browserScreenshot !== null) {
             $message .= sprintf("\nA screenshot of the page has been saved to [%s].", $browserScreenshot);
