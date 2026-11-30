@@ -120,6 +120,25 @@ final class FoldingTreeTest extends TestCase
         $this->assertSame(['slow', 'tiny'], array_keys($tree->visible));
     }
 
+    /**
+     * Every directory under the floor is no tail: folding them all left the
+     * Passed section one "2 more directories" line and hid the whole tree.
+     * conformance:cli's vitest-default flipped on this, its two fixture
+     * directories landing on either side of 1ms from run to run.
+     */
+    public function testATreeWhoseEveryDirectoryIsUnderTheFloorFoldsNothing(): void
+    {
+        $sections = [
+            'tests/OneTest.php' => [$this->passed('tests/OneTest.php', 'testOne', 0.000001)],
+            'js/cart.test.js'   => [$this->passed('js/cart.test.js', 'totals', 0.000002)],
+        ];
+
+        $tree = FoldingTree::build($sections, 1.0);
+
+        $this->assertSame(0, $tree->foldedDirectoryCount);
+        $this->assertSame(['js', 'tests'], array_keys($tree->visible));
+    }
+
     public function testADirectoryHoldingAFlaggedFileNeverFolds(): void
     {
         $flagged = new TestFinished(new TestId('tiny/TwoTest.php', 'testTiny'), Outcome::Failed, 0.000001);
