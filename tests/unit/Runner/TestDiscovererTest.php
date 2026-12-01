@@ -172,6 +172,27 @@ final class TestDiscovererTest extends TestCase
         self::assertSame([], $groups);
     }
 
+    /**
+     * D-208: a `.crucible.md` file is collected in any suite, as a `.crucible.php` is,
+     * its tests are its `php` blocks, and each is located at its line in the
+     * Markdown, a `text` block's look-alike left out.
+     */
+    public function testCollectsACrucibleMarkdownFileAndLocatesItsTestsInTheMarkdown(): void
+    {
+        $groups = $this->discover('markdown');
+
+        self::assertCount(1, $groups);
+
+        $lines = [];
+
+        foreach ($groups[0]->tests as $test) {
+            self::assertSame('tests/_fixtures/dialect-detection/markdown/Rows.crucible.md', $test->id->file);
+            $lines[$test->id->name . ($test->id->dataset === null ? '' : '#' . $test->id->dataset)] = $test->line;
+        }
+
+        self::assertSame(['it first' => 6, 'second#0' => 18, 'second#1' => 18, 'it reads beside itself' => 26], $lines);
+    }
+
     public function testAFileThatVanishedProducesNoGroup(): void
     {
         $root      = dirname(__DIR__, 3);

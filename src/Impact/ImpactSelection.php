@@ -12,6 +12,7 @@ namespace LucianoPereira\Crucible\Impact;
 
 use Closure;
 use LucianoPereira\Crucible\Attributes\Group;
+use LucianoPereira\Crucible\Dialect\Pest\MarkdownSource;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use LucianoPereira\Crucible\Test\TestGroup;
 
@@ -346,6 +347,7 @@ final readonly class ImpactSelection
     {
         return str_ends_with($file, '.pest.php')
             || str_ends_with($file, '.crucible.php')
+            || MarkdownSource::isMarkdown($file)
             || ($this->pestDetector instanceof Closure && is_file($file) && ($this->pestDetector)($file));
     }
 

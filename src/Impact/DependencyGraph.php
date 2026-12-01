@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace LucianoPereira\Crucible\Impact;
 
 use Composer\Autoload\ClassLoader;
+use LucianoPereira\Crucible\Dialect\Pest\MarkdownSource;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 
 use function array_keys;
@@ -135,6 +136,11 @@ final class DependencyGraph
 
         $source = is_file($file) ? file_get_contents($file) : false;
 
+        // A Markdown test file is scanned as the PHP it compiles to (D-208): its prose is no code.
+        if ($source !== false && MarkdownSource::isMarkdown($file)) {
+            $source = MarkdownSource::compile($source, $file);
+        }
+
         /** @var array<string, true> $found */
         $found = [];
 
@@ -152,7 +158,7 @@ final class DependencyGraph
         // above them: Pest.php scopes and shared Datasets/*.php are
         // loaded per ancestor directory (D-033), so a change there
         // must re-run the files beneath.
-        if (str_ends_with($file, '.pest.php') || str_ends_with($file, '.crucible.php')) {
+        if ($file !== '' && (str_ends_with($file, '.pest.php') || str_ends_with($file, '.crucible.php') || MarkdownSource::isMarkdown($file))) {
             foreach ($this->suiteConfigurationAbove($file) as $configuration) {
                 if ($configuration !== $file) {
                     $found[$configuration] = true;

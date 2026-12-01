@@ -8180,3 +8180,47 @@ vocabulary and load with it, as D-093 and D-094 built them.
 
 Nothing changes in code with this entry; it closes the proposal's open decision and the
 `functions.php` scan entry D-206 left to it stays as it is.
+
+### D-208: a `.crucible.md` file is a crucible-dialect test file written in Markdown
+
+The owner, 2026-12-01: the panel's PHP tests are to be written as Markdown, and what Crucible
+lacks for it is built. The proposal's Markdown tests ("Markdown tests") are doc samples: a
+block runs as a script and the `text` block under it is the claim. A test file is another
+thing: `it()`, `expect()`, `uses()`, a Laravel `TestCase`, datasets, all of which assert by
+calling, not by printing. So this is a file dialect, not the samples' rule: a `*.crucible.md`
+file is the crucible dialect (D-034), its prose around its code.
+
+- **The crucible dialect, not Pest's name.** The owner: "no pest, why we require pest shape as
+  we have now crucible shape". The crucible dialect is the same vocabulary plus `check()` and
+  `table()`, and it is Crucible's own, so the Markdown form takes its suffix alone; there is no
+  `.pest.md`. A `.pest.php` file moves to Markdown as a `.crucible.md` with nothing else
+  changed.
+- **The code is its `php` blocks, in order, as one file.** A fenced block (CommonMark: three
+  or more backticks or tildes, up to three spaces of indent) whose info string's first word
+  is `php` is code; every other line, prose and other fences alike, is not. The blocks share
+  one scope, as a `.crucible.php` file's statements do: a `uses()` in the first block binds
+  the tests in the last.
+- **A line is the Markdown's line.** The file is compiled to PHP with every line that is not
+  code left blank and `<?php` on line 1, so each code line keeps its number: a test's D-201
+  line points into the `.md`, and `crucible tests/Feature/Foo.crucible.md:42` runs the test
+  there. A block's own `<?php` line is blanked, so a block a reader copies may carry one.
+- **`__DIR__` and `__FILE__` are the Markdown's.** The compiled file lives outside the tests
+  (the system temp directory, named by the content's hash, so every worker compiles the same
+  file once); its `__DIR__` and `__FILE__` tokens are replaced by the `.md`'s, so a fixture
+  path resolves as it does from a `.crucible.php` beside it.
+- **Everything else is the `.crucible.php` path.** Discovery collects the suffix in every
+  suite, as it does `.crucible.php` (D-008); `Pest.php` and `Datasets/` scopes, the id's path
+  and the snapshot directory come from the `.md`'s place, and only the `require` takes the
+  compiled file. Impact selection (D-036) scans the compiled PHP for the classes a file names,
+  and a worker's unit graph counts it a dialect file, as each does a `.crucible.php`.
+
+Not built, and why: running a `.crucible.md` file's blocks through `crucible lint-inline`, a
+later decision with the proposal's samples.
+
+✓ `MarkdownSourceTest` pins the compile: only `php` blocks are code, a tilde fence and an
+indented, longer fence included, a block's own `<?php` and an unclosed other fence blanked,
+every line in its place; `__DIR__` and `__FILE__` are the `.md`'s, a string holding the word
+untouched. `TestDiscovererTest` collects the fixture `Rows.crucible.md` in a suite and locates
+its tests at their Markdown lines, a `text` block's `it()` left out. Run on the fixture:
+serial and `--parallel 2` pass every test, the one reading `__DIR__` included;
+`--list-tests-json` gives each its Markdown line; `Rows.crucible.md:26` runs the one test there.

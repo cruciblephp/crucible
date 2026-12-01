@@ -16,6 +16,7 @@ use LucianoPereira\Crucible\Configuration\Configuration;
 use LucianoPereira\Crucible\Configuration\Source;
 use LucianoPereira\Crucible\Configuration\TestSuite;
 use LucianoPereira\Crucible\Dialect\Inline\InlineBuilder;
+use LucianoPereira\Crucible\Dialect\Pest\MarkdownSource;
 use LucianoPereira\Crucible\Dialect\Pest\PestBuilder;
 use LucianoPereira\Crucible\Dialect\Pest\PestFileSniffer;
 use LucianoPereira\Crucible\Dialect\PhpUnit\ClassLocator;
@@ -347,13 +348,14 @@ final readonly class TestDiscoverer
             foreach ($iterator as $entry) {
                 // *.pest.php and *.crucible.php files are always collected:
                 // the dialect is chosen per file by suffix (D-008), not
-                // per suite.
+                // per suite. So are their Markdown forms (D-208).
                 $pathname = $entry->getPathname();
 
                 if ($pathname !== '' && $entry->isFile() && (
                     array_any($suffixes, static fn(string $suffix): bool => str_ends_with($pathname, $suffix))
                     || str_ends_with($pathname, '.pest.php')
                     || str_ends_with($pathname, '.crucible.php')
+                    || MarkdownSource::isMarkdown($pathname)
                 )) {
                     $found[] = $pathname;
                 }
@@ -404,7 +406,7 @@ final readonly class TestDiscoverer
         // The crucible dialect (G2b) is the pest vocabulary plus the
         // check()/table() extras — one builder serves both suffixes.
         // Explicit and unambiguous: nothing below ever overrides it.
-        if (str_ends_with($file, '.pest.php') || str_ends_with($file, '.crucible.php')) {
+        if (str_ends_with($file, '.pest.php') || str_ends_with($file, '.crucible.php') || MarkdownSource::isMarkdown($file)) {
             return $this->pestBuilder->build($file, $this->relative($file, $workingDirectory));
         }
 

@@ -102,7 +102,8 @@ final readonly class PestBuilder
 
         PestRegistry::begin($file, $root);
 
-        require $file;
+        // A Markdown test file loads as its compiled PHP (D-208); its place stays the `.md`'s.
+        require MarkdownSource::isMarkdown($file) ? MarkdownSource::compiled($file) : $file;
 
         $state = $this->effectiveState(PestRegistry::drain(), $file);
         $class = $state->uses ?? PestTestCase::class;

@@ -194,6 +194,25 @@ describe('expectations', function (): void {
 Hooks are `beforeEach` / `afterEach` / `beforeAll` / `afterAll`, and a `Pest.php` beside or
 above a file applies to everything beneath it.
 
+A test file can be written in Markdown (D-208): `*.crucible.md` is the crucible dialect, the
+same vocabulary, with prose around its code. Its `php` blocks are the code, in order, as one
+file, so a `uses()` in the first binds the tests in the last; every other block, a `text` one
+included, is prose. A test is located at its line in the `.md`, so `--list-tests-json` and
+`crucible tests/Feature/Orders.crucible.md:24` point into the Markdown, and `__DIR__` is the
+`.md`'s own directory:
+
+````md
+# Orders
+
+A paid order cannot be cancelled.
+
+```php
+it('refuses to cancel a paid order', function (): void {
+    expect(Order::paid()->cancel(...))->toThrow(OrderPaid::class);
+});
+```
+````
+
 Crucible runs beside an installed Pest. Pest ships `test()`, `it()` and `expect()` through
 Composer's `files` autoload, so they would exist before any Crucible code runs, and PHP has no
 `function_alias()`: redeclaring one is an uncatchable fatal. So they are never loaded. Before it

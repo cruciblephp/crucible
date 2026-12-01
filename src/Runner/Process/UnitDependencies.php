@@ -14,6 +14,7 @@ use Closure;
 use Composer\Autoload\ClassLoader;
 use LucianoPereira\Crucible\Configuration\Source;
 use LucianoPereira\Crucible\Dialect\Inline\InlineBuilder;
+use LucianoPereira\Crucible\Dialect\Pest\MarkdownSource;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use PhpToken;
 use ReflectionClass;
@@ -284,6 +285,7 @@ final readonly class UnitDependencies
             || in_array('Datasets', explode(DIRECTORY_SEPARATOR, $relative), true)
             || str_ends_with($file, '.pest.php')
             || str_ends_with($file, '.crucible.php')
+            || MarkdownSource::isMarkdown($file)
         ) {
             return self::DIALECT;
         }
