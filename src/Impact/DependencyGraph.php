@@ -136,8 +136,8 @@ final class DependencyGraph
 
         $source = is_file($file) ? file_get_contents($file) : false;
 
-        // A Markdown test file is scanned as the PHP it compiles to (D-208): its prose is no code.
-        if ($source !== false && MarkdownSource::isMarkdown($file)) {
+        // A Markdown test file or scope is scanned as the PHP it compiles to (D-208, D-210): its prose is no code.
+        if ($source !== false && MarkdownSource::compiles($file)) {
             $source = MarkdownSource::compile($source, $file);
         }
 

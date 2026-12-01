@@ -282,6 +282,7 @@ final readonly class UnitDependencies
     {
         if (isset($kinds['registration'])
             || basename($file) === 'Pest.php'
+            || MarkdownSource::isScope($file)
             || in_array('Datasets', explode(DIRECTORY_SEPARATOR, $relative), true)
             || str_ends_with($file, '.pest.php')
             || str_ends_with($file, '.crucible.php')

@@ -13,12 +13,12 @@ namespace LucianoPereira\Crucible\Dialect\Pest;
 use Closure;
 use LucianoPereira\Crucible\Exceptions\ConfigurationException;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
+use LucianoPereira\Crucible\Test\MarkdownSource;
 
 use function explode;
 use function fnmatch;
 use function glob;
 use function is_array;
-use function is_file;
 use function is_int;
 use function is_iterable;
 use function is_string;
@@ -64,7 +64,7 @@ final class PestScopes
     private static ?string $configDir = null;
 
     /**
-     * Loads Pest.php and Datasets/*.php from every directory between
+     * Loads Pest.php (or crucible.md, D-210) and Datasets/*.php from every directory between
      * the project root and the test file's directory, top-down —
      * outer configuration registers before inner and therefore
      * applies first.
@@ -81,8 +81,11 @@ final class PestScopes
 
             self::$loaded[$dir] = true;
 
-            if (is_file($dir . '/Pest.php')) {
-                self::requireConfiguration($dir . '/Pest.php', $dir);
+            // The directory's scope: its Pest.php, or its crucible.md, loaded as the PHP it compiles to (D-210).
+            $scope = MarkdownSource::scopeIn($dir);
+
+            if ($scope !== null) {
+                self::requireConfiguration(MarkdownSource::isScope($scope) ? MarkdownSource::compiled($scope) : $scope, $dir);
             }
 
             $datasetFiles = glob($dir . '/Datasets/*.php');
@@ -119,7 +122,7 @@ final class PestScopes
     public static function pest(): ScopeRegistration
     {
         $dir = self::$configDir ?? throw new ConfigurationException(
-            'pest() can only be called from a Pest.php configuration file.',
+            'pest() can only be called from a Pest.php or crucible.md configuration file.',
         );
 
         $registration          = new ScopeRegistration(WorkingDirectory::native($dir), fromConfigFile: true);

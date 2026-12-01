@@ -203,7 +203,8 @@ final class PestScopesTest extends TestCase
         (new ReflectionProperty(PestScopes::class, 'configDir'))->setValue(null, null);
 
         $this->expectException(ConfigurationException::class);
-        $this->expectExceptionMessage('Pest.php configuration file');
+        // Either scope can call it: a Pest.php, or its Markdown form, crucible.md (D-210).
+        $this->expectExceptionMessage('from a Pest.php or crucible.md configuration file');
 
         PestScopes::pest();
     }

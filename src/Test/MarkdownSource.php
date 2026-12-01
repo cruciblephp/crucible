@@ -13,6 +13,7 @@ namespace LucianoPereira\Crucible\Test;
 use LucianoPereira\Crucible\Exceptions\ConfigurationException;
 use PhpToken;
 
+use function basename;
 use function dirname;
 use function explode;
 use function file_get_contents;
@@ -41,9 +42,10 @@ use const T_DIR;
 use const T_FILE;
 
 /**
- * A crucible-dialect test file written in Markdown (D-208), compiled to the PHP the dialect
- * loads: its `php` blocks, in order, as one file, every other line blank so each code line
- * keeps its number in the Markdown, and `__DIR__` and `__FILE__` the Markdown's own.
+ * A crucible-dialect test file written in Markdown (D-208), or a directory's suite scope
+ * written in Markdown (D-210), compiled to the PHP the dialect loads: its `php` blocks, in
+ * order, as one file, every other line blank so each code line keeps its number in the
+ * Markdown, and `__DIR__` and `__FILE__` the Markdown's own.
  */
 final class MarkdownSource
 {
@@ -54,6 +56,45 @@ final class MarkdownSource
     public static function isMarkdown(string $file): bool
     {
         return str_ends_with($file, self::SUFFIX);
+    }
+
+    /**
+     * The name of a directory's suite scope written in Markdown (D-210), as `Pest.php` names one
+     * in PHP. It does not end in {@see SUFFIX}, so discovery never takes it for a test file.
+     */
+    public const string SCOPE = 'crucible.md';
+
+    /** Whether `$file` names a suite scope written in Markdown. */
+    public static function isScope(string $file): bool
+    {
+        return basename($file) === self::SCOPE;
+    }
+
+    /** Whether `$file` is Markdown that compiles to PHP: a test file or a scope. */
+    public static function compiles(string $file): bool
+    {
+        return self::isMarkdown($file) || self::isScope($file);
+    }
+
+    /**
+     * A directory's suite scope (D-033, D-210): its `Pest.php`, or its `crucible.md`, or null. A
+     * directory with both is refused: two scopes for one directory apply in an order nobody chose.
+     *
+     * @param non-empty-string $directory
+     *
+     * @return ?non-empty-string
+     */
+    public static function scopeIn(string $directory): ?string
+    {
+        $php      = $directory . DIRECTORY_SEPARATOR . 'Pest.php';
+        $markdown = $directory . DIRECTORY_SEPARATOR . self::SCOPE;
+
+        return match (true) {
+            is_file($php) && is_file($markdown) => throw new ConfigurationException(sprintf('%s has both a Pest.php and a %s: a directory has one suite scope, so keep one.', $directory, self::SCOPE)),
+            is_file($php)                       => $php,
+            is_file($markdown)                  => $markdown,
+            default                             => null,
+        };
     }
 
     /**

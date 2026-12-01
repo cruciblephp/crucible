@@ -213,6 +213,21 @@ it('refuses to cancel a paid order', function (): void {
 ```
 ````
 
+A directory's scope can be written in Markdown too (D-210): a `crucible.md` there is what a
+`Pest.php` there would be, its `php` blocks the code. It is named `crucible.md`, not
+`*.crucible.md`, so discovery never takes it for a test file. A directory holds one scope: with
+both a `Pest.php` and a `crucible.md`, the run refuses it by name.
+
+````md
+# The suite's scope
+
+Every feature test boots the application.
+
+```php
+uses(Tests\TestCase::class)->in('Feature');
+```
+````
+
 Crucible runs beside an installed Pest. Pest ships `test()`, `it()` and `expect()` through
 Composer's `files` autoload, so they would exist before any Crucible code runs, and PHP has no
 `function_alias()`: redeclaring one is an uncatchable fatal. So they are never loaded. Before it

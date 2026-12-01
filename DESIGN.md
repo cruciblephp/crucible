@@ -8261,3 +8261,37 @@ AGENTS.md's order, and costs one fixture and a script.
 ✓ Green on the engine as it is. Armed twice: with `Assert::assertThat()` no longer evaluating its
 constraint, the canary reports `it fails on an assertion is pass, expected fail`; with the
 `crucible` script exiting 0 whatever the run returns, it reports `exit code 0, expected 2`.
+
+### D-210: a directory's scope can be written in Markdown, as `crucible.md`
+
+The owner, 2026-12-01: every test file of the panel is Markdown, and the last file in the PHP
+shape was its `tests/Pest.php`, a suite scope (D-033): `uses(...)->in(...)` and
+`pest()->group(...)->in(...)` for the directories beneath it. Crucible read a scope only from a
+file of that name.
+
+- **The name is `crucible.md`.** A scope is not a test file, so it does not take D-208's suffix:
+  `crucible.md` does not end in `.crucible.md`, and discovery, which collects test files by that
+  suffix, never takes it for one. It is Crucible's own name, as the crucible dialect is (D-208's
+  "no `.pest.md`"); `crucible.php` names the project's configuration, `crucible.md` a directory's.
+- **The code is its `php` blocks, compiled by D-208's rule.** Every line keeps its number, and
+  `__DIR__` is the `.md`'s directory, so `->in('Feature')` resolves from where the scope sits, as
+  from a `Pest.php` there. The compiled file is what loading requires; the vocabulary is the
+  scope's own (`uses()`, `pest()`, `dataset()`), unchanged.
+- **One scope per directory.** A directory with a `Pest.php` and a `crucible.md` is refused,
+  naming both: the two would apply in an order nobody chose. `MarkdownSource::scopeIn()` is the one
+  place that finds a directory's scope.
+- **Everything that knew `Pest.php` knows it.** Loading (`PestScopes`), the configuration above a
+  file that impact selection and the index's fingerprint read (`SuiteConfiguration`, which lists
+  both names, so a directory holding both still selects the tests beneath), the graph's scan
+  (the compiled PHP, as for a `.crucible.md`), and a worker's unit graph (a dialect file).
+
+Not built, and why: the PHPStan extension's resolver for `$this` in a test closure reads the
+ancestor `Pest.php` alone; a project whose analysis covers its tests and moves its scope to
+Markdown loses that narrowing until a later decision teaches the resolver the compiled scope.
+`Datasets/*.php` stay PHP: no project asked for them in Markdown.
+
+✓ `MarkdownScope.crucible.md`: a fixture `crucible.md` gives the files under its `in()` its group
+and none to a file beside it, and is not discovered as a test; a directory with both scopes is
+refused by name; `SuiteConfiguration` lists the `crucible.md` above a file beneath it. Armed:
+loading that skipped the Markdown scope failed the first, a configuration list of `Pest.php` alone
+the third.

@@ -10,6 +10,8 @@ declare(strict_types=1);
 
 namespace LucianoPereira\Crucible\Impact;
 
+use LucianoPereira\Crucible\Test\MarkdownSource;
+
 use function dirname;
 use function glob;
 use function is_file;
@@ -20,7 +22,8 @@ use const DIRECTORY_SEPARATOR;
 
 /**
  * The suite configuration discovery loads above a file: every ancestor
- * `Pest.php` and the `Datasets/*.php` beside them (D-033).
+ * `Pest.php`, or `crucible.md` (D-210), and the `Datasets/*.php` beside
+ * them (D-033).
  *
  * One implementation serves the two consumers that must never
  * disagree. The edge rules add these files to a Pest-family file's
@@ -64,10 +67,12 @@ final readonly class SuiteConfiguration
         }
 
         while (str_starts_with($directory, $root)) {
-            $pest = $directory . DIRECTORY_SEPARATOR . 'Pest.php';
-
-            if (is_file($pest)) {
-                $found[] = $pest;
+            // Both names, never one of them: this list is what a change is checked against, so a
+            // directory holding both (which loading refuses) must still select the tests beneath.
+            foreach (['Pest.php', MarkdownSource::SCOPE] as $name) {
+                if (is_file($directory . DIRECTORY_SEPARATOR . $name)) {
+                    $found[] = $directory . DIRECTORY_SEPARATOR . $name;
+                }
             }
 
             $datasets = glob($directory . DIRECTORY_SEPARATOR . 'Datasets' . DIRECTORY_SEPARATOR . '*.php');
