@@ -30,6 +30,7 @@ use LucianoPereira\Crucible\Framework\IncompleteTestError;
 use LucianoPereira\Crucible\Framework\SkippedTestError;
 use LucianoPereira\Crucible\Framework\TestCase;
 use LucianoPereira\Crucible\Metadata\MetadataCollection;
+use LucianoPereira\Crucible\Test\MarkdownSource;
 use LucianoPereira\Crucible\Test\SourceLine;
 use LucianoPereira\Crucible\Test\TestDefinition;
 use LucianoPereira\Crucible\Test\TestGroup;

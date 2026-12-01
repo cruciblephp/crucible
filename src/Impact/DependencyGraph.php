@@ -11,8 +11,8 @@ declare(strict_types=1);
 namespace LucianoPereira\Crucible\Impact;
 
 use Composer\Autoload\ClassLoader;
-use LucianoPereira\Crucible\Dialect\Pest\MarkdownSource;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
+use LucianoPereira\Crucible\Test\MarkdownSource;
 
 use function array_keys;
 use function array_pop;

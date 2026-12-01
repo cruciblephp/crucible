@@ -8,7 +8,7 @@ declare(strict_types=1);
  * Licensed under the MIT License.
  */
 
-namespace LucianoPereira\Crucible\Dialect\Pest;
+namespace LucianoPereira\Crucible\Test;
 
 use LucianoPereira\Crucible\Exceptions\ConfigurationException;
 use PhpToken;

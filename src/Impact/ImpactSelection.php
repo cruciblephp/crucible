@@ -12,8 +12,8 @@ namespace LucianoPereira\Crucible\Impact;
 
 use Closure;
 use LucianoPereira\Crucible\Attributes\Group;
-use LucianoPereira\Crucible\Dialect\Pest\MarkdownSource;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
+use LucianoPereira\Crucible\Test\MarkdownSource;
 use LucianoPereira\Crucible\Test\TestGroup;
 
 use function array_diff_key;

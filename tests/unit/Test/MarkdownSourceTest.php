@@ -8,11 +8,11 @@ declare(strict_types=1);
  * Licensed under the MIT License.
  */
 
-namespace LucianoPereira\Crucible\Tests\Dialect\Pest;
+namespace LucianoPereira\Crucible\Tests\Test;
 
 use LucianoPereira\Crucible\Attributes\CoversClass;
-use LucianoPereira\Crucible\Dialect\Pest\MarkdownSource;
 use LucianoPereira\Crucible\Framework\TestCase;
+use LucianoPereira\Crucible\Test\MarkdownSource;
 
 use function explode;
 use function implode;
