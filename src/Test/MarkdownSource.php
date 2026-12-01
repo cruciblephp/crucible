@@ -18,6 +18,7 @@ use function explode;
 use function file_get_contents;
 use function file_put_contents;
 use function hash;
+use function hash_file;
 use function implode;
 use function is_dir;
 use function is_file;
@@ -71,8 +72,9 @@ final class MarkdownSource
             throw new ConfigurationException(sprintf('%s could not be read.', $file));
         }
 
+        // The compiler is part of the key: a fixed compile must never reuse what an older one wrote.
         $directory = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'crucible-markdown';
-        $target    = $directory . DIRECTORY_SEPARATOR . hash('xxh128', $file . "\0" . $markdown) . '.php';
+        $target    = $directory . DIRECTORY_SEPARATOR . hash('xxh128', self::compiler() . "\0" . $file . "\0" . $markdown) . '.php';
 
         if (is_file($target)) {
             return $target;
@@ -90,6 +92,24 @@ final class MarkdownSource
         }
 
         return $target;
+    }
+
+    private static ?string $compilerHash = null;
+
+    /** This compiler's own hash, read once per process. */
+    private static function compiler(): string
+    {
+        if (self::$compilerHash === null) {
+            $hash = hash_file('xxh128', __FILE__);
+
+            if ($hash === false) {
+                throw new ConfigurationException(sprintf('%s could not be read to key the compiled Markdown.', __FILE__));
+            }
+
+            self::$compilerHash = $hash;
+        }
+
+        return self::$compilerHash;
     }
 
     /**

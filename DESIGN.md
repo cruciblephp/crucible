@@ -8207,8 +8207,9 @@ file is the crucible dialect (D-034), its prose around its code.
   carry one; a `<?php` further down is the code's (the first line of a script a test writes
   from a nowdoc, as the panel's `DbImportRun` does).
 - **`__DIR__` and `__FILE__` are the Markdown's.** The compiled file lives outside the tests
-  (the system temp directory, named by the content's hash, so every worker compiles the same
-  file once); its `__DIR__` and `__FILE__` tokens are replaced by the `.md`'s, so a fixture
+  (the system temp directory, named by the hash of the compiler, the path and the content, so
+  every worker compiles the same file once and a fixed compiler never reuses an older one's
+  output); its `__DIR__` and `__FILE__` tokens are replaced by the `.md`'s, so a fixture
   path resolves as it does from a `.crucible.php` beside it.
 - **Everything else is the `.crucible.php` path.** Discovery collects the suffix in every
   suite, as it does `.crucible.php` (D-008); `Pest.php` and `Datasets/` scopes, the id's path
