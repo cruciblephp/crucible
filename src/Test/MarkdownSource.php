@@ -125,8 +125,15 @@ final class MarkdownSource
 
             $code = $fence['php'] ? self::unindented($line, $fence['indent']) : '';
 
-            // A block's own open tag is the reader's, for a block copied as it is; the file has one.
-            $out[] = trim($code) === '<?php' ? '' : $code;
+            // A block's own open tag, its first code line, is the reader's, for a block copied as it is; the file
+            // has one. A `<?php` further down is the code's: a script a test writes from a nowdoc starts with one.
+            $opens = $fence['php'] && !$fence['started'] && trim($code) === '<?php';
+
+            if (trim($code) !== '') {
+                $fence['started'] = true;
+            }
+
+            $out[] = $opens ? '' : $code;
         }
 
         $out[0] = '<?php';
@@ -138,7 +145,7 @@ final class MarkdownSource
      * A CommonMark fence opening: up to three spaces, then three or more backticks or tildes,
      * then the info string. A backtick fence's info string holds no backtick.
      *
-     * @return array{char: string, length: int, indent: int, php: bool}|null
+     * @return array{char: string, length: int, indent: int, php: bool, started: bool}|null
      */
     private static function opening(string $line): ?array
     {
@@ -155,13 +162,13 @@ final class MarkdownSource
         $info = trim($match[3]);
         $word = preg_match('/^(\S+)/', $info, $first) === 1 ? $first[1] : '';
 
-        return ['char' => $char, 'length' => strlen($match[2]), 'indent' => strlen($match[1]), 'php' => $word === 'php'];
+        return ['char' => $char, 'length' => strlen($match[2]), 'indent' => strlen($match[1]), 'php' => $word === 'php', 'started' => false];
     }
 
     /**
      * A closing fence: up to three spaces, at least as many of the opening's character, nothing after but spaces.
      *
-     * @param array{char: string, length: int, indent: int, php: bool} $fence
+     * @param array{char: string, length: int, indent: int, php: bool, started: bool} $fence
      */
     private static function closes(string $line, array $fence): bool
     {

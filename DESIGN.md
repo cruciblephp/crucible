@@ -8203,7 +8203,9 @@ file is the crucible dialect (D-034), its prose around its code.
 - **A line is the Markdown's line.** The file is compiled to PHP with every line that is not
   code left blank and `<?php` on line 1, so each code line keeps its number: a test's D-201
   line points into the `.md`, and `crucible tests/Feature/Foo.crucible.md:42` runs the test
-  there. A block's own `<?php` line is blanked, so a block a reader copies may carry one.
+  there. A block's own `<?php`, its first code line, is blanked, so a block a reader copies may
+  carry one; a `<?php` further down is the code's (the first line of a script a test writes
+  from a nowdoc, as the panel's `DbImportRun` does).
 - **`__DIR__` and `__FILE__` are the Markdown's.** The compiled file lives outside the tests
   (the system temp directory, named by the content's hash, so every worker compiles the same
   file once); its `__DIR__` and `__FILE__` tokens are replaced by the `.md`'s, so a fixture

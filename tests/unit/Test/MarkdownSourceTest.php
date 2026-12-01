@@ -65,6 +65,27 @@ final class MarkdownSourceTest extends TestCase
         ], $lines);
     }
 
+    /**
+     * Only a block's first line is its own open tag: a `<?php` further down is the code's, such as
+     * the first line of a script a test writes from a nowdoc (the panel's DbImportRun did).
+     */
+    public function testAnOpenTagInsideTheCodeIsKept(): void
+    {
+        $markdown = implode("\n", [
+            '```php',
+            '<?php',
+            '$script = <<<\'PHP\'',
+            '<?php',
+            'echo "finished";',
+            'PHP;',
+            '```',
+        ]);
+
+        $lines = explode("\n", MarkdownSource::compile($markdown, '/project/tests/Rows.crucible.md'));
+
+        self::assertSame(['<?php', '', '$script = <<<\'PHP\'', '<?php', 'echo "finished";', 'PHP;', ''], $lines);
+    }
+
     public function testDirAndFileAreTheMarkdowns(): void
     {
         $markdown = implode("\n", [
