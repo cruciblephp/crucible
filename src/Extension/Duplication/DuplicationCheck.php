@@ -130,7 +130,7 @@ final readonly class DuplicationCheck implements Check
             );
         } finally {
             if ($compiled !== null) {
-                self::remove($compiled);
+                $this->remove($compiled);
             }
         }
 
@@ -180,7 +180,7 @@ final readonly class DuplicationCheck implements Check
         return $folder;
     }
 
-    private static function remove(string $folder): void
+    private function remove(string $folder): void
     {
         $entries = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($folder, FilesystemIterator::SKIP_DOTS),
