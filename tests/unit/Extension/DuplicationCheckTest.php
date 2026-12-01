@@ -19,12 +19,15 @@ use LucianoPereira\Crucible\Framework\TestCase;
 
 use function class_exists;
 use function dirname;
+use function file_get_contents;
 use function file_put_contents;
 use function getmypid;
 use function is_dir;
 use function is_file;
 use function mkdir;
 use function sprintf;
+use function strlen;
+use function substr;
 use function sys_get_temp_dir;
 use function unlink;
 
@@ -56,7 +59,7 @@ final class DuplicationCheckTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach (['Alpha.php', 'Beta.php', 'Only.php'] as $file) {
+        foreach (['Alpha.php', 'Beta.php', 'Only.php', 'Beta.crucible.md'] as $file) {
             if (is_file($this->scratch . '/' . $file)) {
                 unlink($this->scratch . '/' . $file);
             }
@@ -117,6 +120,32 @@ final class DuplicationCheckTest extends TestCase
         self::assertStringContainsString('lines duplicated across', $detail);
     }
 
+    /**
+     * D-208: a `.crucible.md` test file is code, so the check reads it as the PHP it compiles to. Seeing only `.php`, it
+     * found 4 clones in the panel where 9 stood once its tests moved to Markdown: a green that measured less.
+     */
+    public function testACrucibleMarkdownFileIsScannedAndNamedByItsMarkdown(): void
+    {
+        $this->requireOracle();
+
+        $this->write('Alpha.php', 'Alpha');
+        $this->writeMarkdown('Beta.crucible.md', 'Beta');
+
+        $claim = $this->claim(new DuplicationCheck(paths: [$this->scratch], minTokens: 40));
+
+        self::assertGreaterThan(0, $claim->actual, 'a clone between a .php and a .crucible.md went unseen');
+
+        $detail = $claim->detail;
+
+        if ($detail === null) {
+            self::fail('duplication was found but nowhere named');
+        }
+
+        self::assertStringContainsString('Alpha.php', $detail);
+        self::assertStringContainsString('Beta.crucible.md:', $detail, 'the clone is named by its Markdown file and line');
+        self::assertStringNotContainsString('.crucible.md.php', $detail, 'the compiled file leaked into the report');
+    }
+
     public function testATolerantThresholdIsStillTheCallersToSet(): void
     {
         $this->requireOracle();
@@ -147,6 +176,15 @@ final class DuplicationCheckTest extends TestCase
         if (!class_exists(\LucianoPereira\PhpcpdNext\Phpcpd::class)) {
             $this->markTestSkipped('No phpcpd-next install available — see ORACLES.md.');
         }
+    }
+
+    /** The same body as write()'s, as a Markdown test file: prose, then the code in a `php` block. */
+    private function writeMarkdown(string $file, string $class): void
+    {
+        $this->write($file, $class);
+        $php = (string) file_get_contents($this->scratch . '/' . $file);
+
+        file_put_contents($this->scratch . '/' . $file, "# {$class}\n\nThe same body, in Markdown.\n\n```php\n" . substr($php, strlen("<?php\n")) . "```\n");
     }
 
     private function write(string $file, string $class): void

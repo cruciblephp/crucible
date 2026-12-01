@@ -10,19 +10,43 @@ declare(strict_types=1);
 
 namespace LucianoPereira\Crucible\Extension\Duplication;
 
+use FilesystemIterator;
 use LucianoPereira\Crucible\Exceptions\ConfigurationException;
 use LucianoPereira\Crucible\Extension\Artifact\Artifact;
 use LucianoPereira\Crucible\Extension\Artifact\Claim;
 use LucianoPereira\Crucible\Extension\Check;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
+use LucianoPereira\Crucible\Test\MarkdownSource;
 use LucianoPereira\PhpcpdNext\CodeClone;
 use LucianoPereira\PhpcpdNext\Phpcpd;
+use LucianoPereira\PhpcpdNext\Util\FileFinder;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SplFileInfo;
 
+use function array_map;
 use function array_slice;
+use function bin2hex;
 use function class_exists;
 use function count;
+use function dirname;
+use function file_get_contents;
+use function file_put_contents;
 use function implode;
+use function is_dir;
+use function ltrim;
+use function mkdir;
+use function random_bytes;
+use function rmdir;
 use function sprintf;
+use function str_ends_with;
+use function str_starts_with;
+use function strlen;
+use function substr;
+use function sys_get_temp_dir;
+use function unlink;
+
+use const DIRECTORY_SEPARATOR;
 
 /**
  * Copy-paste duplication as a run-scoped check, over phpcpd-next.
@@ -88,25 +112,88 @@ final readonly class DuplicationCheck implements Check
             );
         }
 
-        $clones = Phpcpd::detect(
-            paths: $this->paths,
-            minLines: $this->minLines,
-            minTokens: $this->minTokens,
-            algorithm: $this->algorithm,
-            exclude: $this->exclude,
-            suffixes: $this->suffixes,
-            preset: $this->preset,
-            fuzzy: $this->fuzzy,
-            typeAnchored: $this->typeAnchored,
-        );
+        // A `.crucible.md` test file is code (D-208): it is scanned as the PHP it compiles to, each line on its
+        // Markdown line, from a folder of this run's own. Unread, the panel's 9 clones read as 4 once its tests moved.
+        $compiled = $this->compiledMarkdown($workingDirectory);
+
+        try {
+            $clones = Phpcpd::detect(
+                paths: $compiled === null ? $this->paths : [...(array) $this->paths, $compiled],
+                minLines: $this->minLines,
+                minTokens: $this->minTokens,
+                algorithm: $this->algorithm,
+                exclude: $this->exclude,
+                suffixes: $compiled === null ? $this->suffixes : [...$this->suffixes, self::COMPILED],
+                preset: $this->preset,
+                fuzzy: $this->fuzzy,
+                typeAnchored: $this->typeAnchored,
+            );
+        } finally {
+            if ($compiled !== null) {
+                self::remove($compiled);
+            }
+        }
 
         $found = $clones->count();
 
         return new Claim(
             actual: $found,
             expected: $this->maxClones,
-            detail: $found > $this->maxClones ? $this->locations($clones->clones()) : null,
+            detail: $found > $this->maxClones ? $this->locations($clones->clones(), $compiled) : null,
         );
+    }
+
+    /**
+     * Every `.crucible.md` under the paths, compiled into a fresh folder as `<path>.crucible.md.php`: the folder, or
+     * null when there is none. Found by phpcpd's own finder, so the excludes and its default pruning (vendor,
+     * node_modules, a hidden folder) hold for them as for the PHP; a path a preset supplies is not walked here.
+     *
+     * @return ?non-empty-string
+     */
+    private function compiledMarkdown(WorkingDirectory $workingDirectory): ?string
+    {
+        $roots = array_map($workingDirectory->absolute(...), (array) $this->paths);
+        $files = (new FileFinder())->find($roots, [MarkdownSource::SUFFIX], $this->exclude);
+
+        if ($files === []) {
+            return null;
+        }
+
+        $folder = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'crucible-duplication-md-' . bin2hex(random_bytes(6));
+
+        foreach ($files as $file) {
+            $markdown = file_get_contents($file);
+
+            if ($markdown === false) {
+                continue;
+            }
+
+            $target = $folder . DIRECTORY_SEPARATOR . ltrim($workingDirectory->relative($file), '/\\') . '.php';
+
+            if (!is_dir(dirname($target))) {
+                mkdir(dirname($target), 0o777, true);
+            }
+
+            file_put_contents($target, MarkdownSource::compile($markdown, $file));
+        }
+
+        return $folder;
+    }
+
+    private static function remove(string $folder): void
+    {
+        $entries = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($folder, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST,
+        );
+
+        foreach ($entries as $entry) {
+            if ($entry instanceof SplFileInfo) {
+                $entry->isDir() ? @rmdir($entry->getPathname()) : @unlink($entry->getPathname());
+            }
+        }
+
+        @rmdir($folder);
     }
 
     /**
@@ -115,11 +202,13 @@ final readonly class DuplicationCheck implements Check
      * that has just switched the check on can have hundreds and a wall
      * of them buries the count that matters.
      *
+     * A clone in a compiled Markdown file is named by its `.md`, at the same line.
+     *
      * @param list<CodeClone> $clones
      *
      * @return non-empty-string
      */
-    private function locations(array $clones): string
+    private function locations(array $clones, ?string $compiled): string
     {
         $lines = [];
 
@@ -129,7 +218,13 @@ final readonly class DuplicationCheck implements Check
             foreach ($clone->files() as $file) {
                 // Properties, not name()/startLine(): phpcpd-next 2.0 drops
                 // those accessors and keeps the public readonly properties.
-                $places[] = $file->name . ':' . $file->startLine;
+                $name = $file->name;
+
+                if ($compiled !== null && str_starts_with($name, $compiled . DIRECTORY_SEPARATOR) && str_ends_with($name, self::COMPILED)) {
+                    $name = substr($name, strlen($compiled) + 1, -strlen('.php'));
+                }
+
+                $places[] = $name . ':' . $file->startLine;
             }
 
             $lines[] = sprintf(
@@ -152,4 +247,7 @@ final readonly class DuplicationCheck implements Check
 
     /** How many clone sites the failure detail names before summarising. */
     private const int SHOWN = 10;
+
+    /** The suffix a compiled Markdown test file carries in the scan, and only it. */
+    private const string COMPILED = '.crucible.md.php';
 }

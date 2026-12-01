@@ -8217,6 +8217,14 @@ file is the crucible dialect (D-034), its prose around its code.
   compiled file. Impact selection (D-036) scans the compiled PHP for the classes a file names,
   and a worker's unit graph counts it a dialect file, as each does a `.crucible.php`.
 
+- **The duplication check reads it too.** A test file is code, so `DuplicationCheck` finds the
+  `.crucible.md` files under its paths with phpcpd's own finder (its excludes and default
+  pruning hold), compiles each into a folder of the run's own, scans that beside the PHP, and
+  names a clone in one by its `.md` and line. Reading `.php` alone, it found 4 clones in the
+  panel where 9 stood once the panel's tests moved to Markdown: a green that measured less,
+  which AGENTS.md ranks as a safety fix. A path a phpcpd preset supplies is not walked for
+  Markdown. `composer cpd`-style runs of phpcpd itself still read `.php` alone.
+
 Not built, and why: running a `.crucible.md` file's blocks through `crucible lint-inline`, a
 later decision with the proposal's samples.
 
