@@ -8235,3 +8235,29 @@ untouched. `TestDiscovererTest` collects the fixture `Rows.crucible.md` in a sui
 its tests at their Markdown lines, a `text` block's `it()` left out. Run on the fixture:
 serial and `--parallel 2` pass every test, the one reading `__DIR__` included;
 `--list-tests-json` gives each its Markdown line; `Rows.crucible.md:26` runs the one test there.
+
+### D-209: a canary runs before the self-hosted suite, with no oracle
+
+Crucible's suite runs on Crucible, so one break turns it green with itself: outcomes no longer
+reported at all, an assertion that always passes, an error read as a pass, an exit code that is
+always 0. Conformance (D-006) catches that against PHPUnit, but only where its oracle is
+installed, and `composer check` runs no oracle. MicroUnit's `bin/canary.php` answers the same
+gap (harvested 2026-12-01, MicroUnit `5e87732`): run the runner on tests whose outcomes are
+known, and check its report with plain PHP before its own suite runs. It is a safety fix by
+AGENTS.md's order, and costs one fixture and a script.
+
+- **`conformance/canary.php` runs `crucible` on `conformance/canary/`.** Its four tests are a
+  `.crucible.md` file, the dialect's default shape: one passes, one fails an assertion, one
+  throws what it did not expect, one expects what is never thrown. The script reads each test's
+  outcome from the event stream (`--log-events-json`) and the process's exit code, and compares
+  them with what is known: pass, fail, error, fail, and exit 2. A second run filtered to the
+  passing test must exit 0, so an exit code stuck at a failure is caught too. A test missing from
+  the report, or one more than the fixture holds, is a difference.
+- **Plain PHP, through the shared runner.** It loads nothing of Crucible's: `run_process()` from
+  `conformance/process.php` starts the child, and the NDJSON is read with `json_decode`.
+- **`composer check` runs it after the analysis and before `@test`,** and `composer canary` runs
+  it alone. PHPStan analyses the script with the other conformance scripts.
+
+✓ Green on the engine as it is. Armed twice: with `Assert::assertThat()` no longer evaluating its
+constraint, the canary reports `it fails on an assertion is pass, expected fail`; with the
+`crucible` script exiting 0 whatever the run returns, it reports `exit code 0, expected 2`.

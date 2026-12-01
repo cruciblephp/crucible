@@ -108,6 +108,7 @@
         "refactor": "rector",
         "refactor:check": "rector --dry-run",
         "test": "php crucible",
+        "canary": "php conformance/canary.php",
         "conformance": "php conformance/run.php",
         "conformance:cli": "php conformance/cli/run.php",
         "analyse:matchers": [
@@ -122,6 +123,7 @@
             "@lint",
             "@refactor:check",
             "@analyse",
+            "@canary",
             "@test"
         ]
     }
