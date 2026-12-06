@@ -30,6 +30,7 @@ use LucianoPereira\Crucible\Framework\IncompleteTestError;
 use LucianoPereira\Crucible\Framework\SkippedTestError;
 use LucianoPereira\Crucible\Framework\TestCase;
 use LucianoPereira\Crucible\Metadata\MetadataCollection;
+use LucianoPereira\Crucible\Test\MarkdownCell;
 use LucianoPereira\Crucible\Test\MarkdownSource;
 use LucianoPereira\Crucible\Test\SourceLine;
 use LucianoPereira\Crucible\Test\TestDefinition;
@@ -101,133 +102,158 @@ final readonly class PestBuilder
             PestScopes::loadConfiguration($root, dirname($file));
         }
 
-        PestRegistry::begin($file, $root);
+        $cells = MarkdownSource::isMarkdown($file) ? MarkdownSource::cells($file) : [];
 
-        // A Markdown test file loads as its compiled PHP (D-208); its place stays the `.md`'s.
-        require MarkdownSource::isMarkdown($file) ? MarkdownSource::compiled($file) : $file;
-
-        $state = $this->effectiveState(PestRegistry::drain(), $file);
-        $class = $state->uses ?? PestTestCase::class;
-
-        if (!class_exists($class)) {
-            throw new ConfigurationException(sprintf('uses(%s) in %s: the class does not exist.', $class, $relative));
+        // A Markdown document with no code is documentation alone: no test file, no group.
+        if ($cells === [] && MarkdownSource::isMarkdown($file)) {
+            return new TestGroup($relative, []);
         }
 
-        $reflection = new ReflectionClass($class);
-        $class      = TraitComposer::compose($class, [...$state->traits, ...AutoMixedTrait::forClass($reflection)]);
-        $class      = SnapshotIdentityWrapper::wrap($class);
-
-        // Real Pest's own equivalent (spatie/pest-plugin-snapshots'
-        // override of SnapshotDirectoryAware) hardcodes this same
-        // 'tests' literal relative to the project root, not the
-        // individual test file's own directory — confirmed against a
-        // real pestphp/pest + spatie/pest-plugin-snapshots run
-        // (every snapshot landed in one project-root-level
-        // tests/__snapshots__/, regardless of how deeply nested the
-        // test file itself was). $testFileBasename mirrors real
-        // Pest's own TestCaseFactory::evaluate(), which names its
-        // generated class after the test file's own basename up to
-        // the first dot (so both SomeTest.php and SomeTest.pest.php
-        // become "SomeTest") — SnapshotIdAware's real, unoverridden
-        // id format bakes the running class's short name in, and
-        // real Pest's generated class is literally named after the
-        // file for exactly this reason.
-        $snapshotsDirectory = $root . '/tests/__snapshots__';
-        $testFileBasename   = basename($relative);
-        $dotPosition        = strpos($testFileBasename, '.');
-
-        if ($dotPosition !== false) {
-            $testFileBasename = substr($testFileBasename, 0, $dotPosition);
-        }
-
+        $multi       = count($cells) > 1;
         $definitions = [];
+        $beforeAlls  = [];
+        $afterAlls   = [];
 
-        foreach ($state->calls as $call) {
-            // wip and done run their bodies like Pest; a todo, and any
-            // body-less call (nothing to run), stay pending. So a bare
-            // body-less call auto-todos, and a body-less wip/done is
-            // folded to a plain todo — its fields kept, its runnable
-            // status dropped. The marker travels as engine-visible
-            // metadata (D-045): --todos still selects on it and the
-            // runner blocks a todo before anything runs, every dialect
-            // alike.
-            $bodyless = !$call->test instanceof Closure && $call->chain === [];
-            $todo     = match (true) {
-                $bodyless && $call->todo instanceof Todo => new Todo(
-                    TodoStatus::Todo,
-                    $call->todo->assignee,
-                    $call->todo->issue,
-                    $call->todo->note,
-                ),
-                $bodyless => new Todo(),
-                default   => $call->todo,
-            };
+        // Each test file of a document is built on its own (D-211); a `.php` file is the one
+        // unit it always was. A document's test files run in one worker, in this order, so a
+        // definition one makes is visible to those after it.
+        foreach ($cells === [] ? [null] : $cells as $cell) {
+            PestRegistry::begin($file, $root);
 
-            $metadata = MetadataCollection::from(
-                ...array_map(
-                    static fn(string $group): Group => new Group($group),
-                    [...$state->groups, ...$call->groups],
-                ),
-                ...$this->coversOf($state),
-                ...($todo instanceof Todo ? [$todo] : []),
-                ...($call->expectedOutcome instanceof ExpectedOutcome ? [$call->expectedOutcome] : []),
-            );
+            $failure = $this->load($file, $cell, $relative, $multi);
 
-            // Where the test is declared (D-201): its closure's first line,
-            // which is the it()/test() call's in the usual shape. A
-            // body-less call has no closure to read it from.
-            $line = $call->test instanceof Closure ? SourceLine::of((new ReflectionFunction($call->test))->getStartLine()) : null;
-
-            // A dataset that throws while it is built fails its own test,
-            // not the run: real Pest reports the test and runs the rest of
-            // the suite. An uncaught throw here was a fatal for everything.
-            try {
-                $rows = $this->rows($call, dirname($file));
-            } catch (Throwable $datasetError) {
-                $definitions[] = new TestDefinition(
-                    new TestId($relative, $call->name()),
-                    static function () use ($datasetError): never {
-                        throw $datasetError;
-                    },
-                    $metadata,
-                    $call->dependsOn,
-                    line: $line,
-                );
+            if ($failure instanceof TestDefinition) {
+                $definitions[] = $failure;
 
                 continue;
             }
 
-            foreach ($rows as $datasetKey => $arguments) {
-                // PHP silently converts numeric-string array keys back
-                // to ints; the TestId wants the string form.
-                $datasetKey = (string) $datasetKey;
+            $state = $this->effectiveState(PestRegistry::drain(), $file);
+            $class = $state->uses ?? PestTestCase::class;
 
-                $id = new TestId($relative, $call->name(), $datasetKey === '' ? null : $datasetKey);
-
-                $definitions[] = new TestDefinition(
-                    $id,
-                    $this->definition($call, $arguments, $state, $class, $snapshotsDirectory, $testFileBasename, $id->dataset),
-                    $metadata,
-                    $call->dependsOn,
-                    line: $line,
-                );
+            if (!class_exists($class)) {
+                throw new ConfigurationException(sprintf('uses(%s) in %s: the class does not exist.', $class, $relative));
             }
-        }
 
-        // A Pest file is a class (D-133): real Pest generates one extending
-        // the uses() class, and the runner calls its setUpBeforeClass() and
-        // tearDownAfterClass() around the file — the parent's first on the
-        // way in, the file's beforeAll() hooks after; afterAll() before the
-        // parent's on the way out. A base class that clears per-class state
-        // there (Orchestra Testbench) otherwise never clears it.
-        // The uses() class need not be a TestCase, so either may be absent.
-        $setUp    = method_exists($class, 'setUpBeforeClass') ? static fn(): mixed => $class::setUpBeforeClass() : null;
-        $tearDown = method_exists($class, 'tearDownAfterClass') ? static fn(): mixed => $class::tearDownAfterClass() : null;
+            $reflection = new ReflectionClass($class);
+            $class      = TraitComposer::compose($class, [...$state->traits, ...AutoMixedTrait::forClass($reflection)]);
+            $class      = SnapshotIdentityWrapper::wrap($class);
 
-        return new TestGroup(
-            $relative,
-            $definitions,
-            $state->beforeAll === [] && $setUp === null ? null : static function () use ($state, $setUp): void {
+            // Real Pest's own equivalent (spatie/pest-plugin-snapshots'
+            // override of SnapshotDirectoryAware) hardcodes this same
+            // 'tests' literal relative to the project root, not the
+            // individual test file's own directory — confirmed against a
+            // real pestphp/pest + spatie/pest-plugin-snapshots run
+            // (every snapshot landed in one project-root-level
+            // tests/__snapshots__/, regardless of how deeply nested
+            // the test file itself is). $testFileBasename mirrors real
+            // Pest's own TestCaseFactory::evaluate(), which names its
+            // generated class after the test file's own basename up to
+            // the first dot (so both SomeTest.php and SomeTest.pest.php
+            // become "SomeTest") — SnapshotIdAware's real, unoverridden
+            // id format bakes the running class's short name in, and
+            // real Pest's generated class is literally named after the
+            // file for exactly this reason.
+            $snapshotsDirectory = $root . '/tests/__snapshots__';
+            $testFileBasename   = basename($relative);
+            $dotPosition        = strpos($testFileBasename, '.');
+
+            if ($dotPosition !== false) {
+                $testFileBasename = substr($testFileBasename, 0, $dotPosition);
+            }
+
+            $anchor = $multi ? $cell?->anchor : null;
+
+            // Two test files of one document may declare a test of the same name; a snapshot's id
+            // is this basename and that name, so the anchor joins the basename (D-211). A
+            // one-file document keeps the basename it always had, so its snapshots do not move.
+            if ($anchor !== null) {
+                $testFileBasename .= '.' . $anchor;
+            }
+
+            foreach ($state->calls as $call) {
+                // wip and done run their bodies like Pest; a todo, and any
+                // body-less call (nothing to run), stay pending. So a bare
+                // body-less call auto-todos, and a body-less wip/done is
+                // folded to a plain todo — its fields kept, its runnable
+                // status dropped. The marker travels as engine-visible
+                // metadata (D-045): --todos still selects on it and the
+                // runner blocks a todo before anything runs, every dialect
+                // alike.
+                $bodyless = !$call->test instanceof Closure && $call->chain === [];
+                $todo     = match (true) {
+                    $bodyless && $call->todo instanceof Todo => new Todo(
+                        TodoStatus::Todo,
+                        $call->todo->assignee,
+                        $call->todo->issue,
+                        $call->todo->note,
+                    ),
+                    $bodyless => new Todo(),
+                    default   => $call->todo,
+                };
+
+                $metadata = MetadataCollection::from(
+                    ...array_map(
+                        static fn(string $group): Group => new Group($group),
+                        [...$state->groups, ...$call->groups],
+                    ),
+                    ...$this->coversOf($state),
+                    ...($todo instanceof Todo ? [$todo] : []),
+                    ...($call->expectedOutcome instanceof ExpectedOutcome ? [$call->expectedOutcome] : []),
+                );
+
+                // Where the test is declared (D-201): its closure's first line,
+                // which is the it()/test() call's in the usual shape. A
+                // body-less call has no closure to read it from.
+                $line = $call->test instanceof Closure ? SourceLine::of((new ReflectionFunction($call->test))->getStartLine()) : null;
+
+                // A dataset that throws while it is built fails its own test,
+                // not the run: real Pest reports the test and runs the rest of
+                // the suite. An uncaught throw here was a fatal for everything.
+                try {
+                    $rows = $this->rows($call, dirname($file));
+                } catch (Throwable $datasetError) {
+                    $definitions[] = new TestDefinition(
+                        new TestId($relative, $call->name(), anchor: $anchor),
+                        static function () use ($datasetError): never {
+                            throw $datasetError;
+                        },
+                        $metadata,
+                        $call->dependsOn,
+                        line: $line,
+                    );
+
+                    continue;
+                }
+
+                foreach ($rows as $datasetKey => $arguments) {
+                    // PHP silently converts numeric-string array keys back
+                    // to ints; the TestId wants the string form.
+                    $datasetKey = (string) $datasetKey;
+
+                    $id = new TestId($relative, $call->name(), $datasetKey === '' ? null : $datasetKey, $anchor);
+
+                    $definitions[] = new TestDefinition(
+                        $id,
+                        $this->definition($call, $arguments, $state, $class, $snapshotsDirectory, $testFileBasename, $id->dataset),
+                        $metadata,
+                        $call->dependsOn,
+                        line: $line,
+                    );
+                }
+            }
+
+            // A Pest file is a class (D-133): real Pest generates one extending
+            // the uses() class, and the runner calls its setUpBeforeClass() and
+            // tearDownAfterClass() around the file — the parent's first on the
+            // way in, the file's beforeAll() hooks after; afterAll() before the
+            // parent's on the way out. A base class that clears per-class state
+            // there (Orchestra Testbench) otherwise never clears it.
+            // The uses() class need not be a TestCase, so either may be absent.
+            $setUp    = method_exists($class, 'setUpBeforeClass') ? static fn(): mixed => $class::setUpBeforeClass() : null;
+            $tearDown = method_exists($class, 'tearDownAfterClass') ? static fn(): mixed => $class::tearDownAfterClass() : null;
+
+            $beforeAlls[] = $state->beforeAll === [] && $setUp === null ? null : static function () use ($state, $setUp): void {
                 if ($setUp !== null) {
                     $setUp();
                 }
@@ -235,8 +261,9 @@ final readonly class PestBuilder
                 foreach ($state->beforeAll as $hook) {
                     $hook();
                 }
-            },
-            $state->afterAll === [] && $tearDown === null ? null : static function () use ($state, $tearDown): void {
+            };
+
+            $afterAlls[] = $state->afterAll === [] && $tearDown === null ? null : static function () use ($state, $tearDown): void {
                 foreach ($state->afterAll as $hook) {
                     $hook();
                 }
@@ -244,8 +271,126 @@ final readonly class PestBuilder
                 if ($tearDown !== null) {
                     $tearDown();
                 }
-            },
-        );
+            };
+        }
+
+        $this->assertDependenciesResolve($definitions, $relative);
+
+        return new TestGroup($relative, $definitions, $this->combined($beforeAlls), $this->combined($afterAlls));
+    }
+
+    /**
+     * Load one unit of a document. A Markdown test file is required inside its own closure,
+     * so its top-level variables belong to that file and not to the next (D-211); a cell that
+     * cannot compile becomes one errored test and the rest of the document still runs, rather
+     * than the whole page vanishing at discovery.
+     *
+     * @param non-empty-string $file     absolute path
+     * @param ?MarkdownCell    $cell     null for a `.php` dialect file
+     * @param non-empty-string $relative project-relative path, for TestIds
+     *
+     * @return ?TestDefinition the errored test when a cell could not load, else null
+     */
+    private function load(string $file, ?MarkdownCell $cell, string $relative, bool $multi): ?TestDefinition
+    {
+        if (!$cell instanceof MarkdownCell) {
+            require $file;
+
+            return null;
+        }
+
+        try {
+            (static function (string $path): void {
+                require $path;
+            })(MarkdownSource::compiledCell($file, $cell));
+        } catch (Throwable $error) {
+            PestRegistry::drain();
+
+            $line = $cell->fences === [] ? null : $cell->fences[0]['start'] + 1;
+
+            return new TestDefinition(
+                new TestId($relative, 'compile error', anchor: $multi ? $cell->anchor : null),
+                static function () use ($error): never {
+                    throw $error;
+                },
+                MetadataCollection::from(),
+                line: $line,
+            );
+        }
+
+        return null;
+    }
+
+    /**
+     * A document may hold two test files that declare the same test name (D-211), so a
+     * `depends()` by that name can no longer mean one test. Refuse the ambiguity, and refuse
+     * a dependency that reaches into another test file: the engine will not guess which
+     * cell's test was meant.
+     *
+     * @param list<TestDefinition> $definitions
+     */
+    private function assertDependenciesResolve(array $definitions, string $relative): void
+    {
+        $byName = [];
+
+        foreach ($definitions as $definition) {
+            $byName[$definition->id->name][] = $definition;
+        }
+
+        foreach ($definitions as $definition) {
+            foreach ($definition->dependencies as $dependency) {
+                $targets = $byName[$dependency] ?? [];
+
+                if ($targets === []) {
+                    continue;
+                }
+
+                if (count($targets) > 1) {
+                    throw new ConfigurationException(sprintf(
+                        '%s declares more than one test named "%s"; depends("%s") cannot say which one. Rename one of them, or keep the dependency inside a single test file.',
+                        $relative,
+                        $dependency,
+                        $dependency,
+                    ));
+                }
+
+                if ($targets[0]->id->anchor !== $definition->id->anchor) {
+                    throw new ConfigurationException(sprintf(
+                        '%s: "%s" depends on "%s" in another test file of the document; a dependency must stay within its own test file.',
+                        $relative,
+                        $definition->id->name,
+                        $dependency,
+                    ));
+                }
+            }
+        }
+    }
+
+    /**
+     * One hook from many: a document's test files run their beforeAll in document order and
+     * their afterAll after the last test, as one group (D-211).
+     *
+     * @param list<?Closure> $closures
+     */
+    private function combined(array $closures): ?Closure
+    {
+        $hooks = [];
+
+        foreach ($closures as $closure) {
+            if ($closure instanceof Closure) {
+                $hooks[] = $closure;
+            }
+        }
+
+        if ($hooks === []) {
+            return null;
+        }
+
+        return static function () use ($hooks): void {
+            foreach ($hooks as $hook) {
+                $hook();
+            }
+        };
     }
 
     /**

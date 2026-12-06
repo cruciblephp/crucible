@@ -100,14 +100,17 @@ values.
 | `--test-id-filter-file <file>` | Only the ids listed in the file, one per line (`#` comments allowed) |
 | `--test-files-file <file>` | Only the files listed in the file, absolute or working-directory-relative |
 
-**The folded JavaScript suite.** A `->vitest()` suite is named `vitest` (or what its `name:` says),
-and `--testsuite` and `--exclude-testsuite` select it like any PHP suite: `--exclude-testsuite vitest`
-runs the PHP tests alone, `--testsuite vitest` the JS tests alone. An option that only selects PHP
-tests — `--filter`, `--group`, `--covers`, `--uses`, `--requires-ext`, the test-id and test-file lists,
-`--todos` — leaves the JS suite out unless `--testsuite` names it, and prints a line saying so, so
-arming one PHP test never waits on the whole JS suite. Named, the suite takes `--filter` through to
-Vitest as its own test-name pattern: `--testsuite unit,vitest --filter cart` runs the matching tests of
-both, and the JS tests the pattern leaves out are not reported at all.
+**The folded JavaScript suite.** A `->javascript()` suite is named `javascript` (or what its
+`name:` says); `->vitest()` is the historical spelling and keeps the name `vitest`.
+`--testsuite` and `--exclude-testsuite` select either like any PHP suite: `--exclude-testsuite
+javascript` runs the PHP tests alone, `--testsuite javascript` the JS tests alone. The binary is
+any runner that speaks Vitest's command line and JSON report — vapor-chamber's `vc-test` is one,
+and Vitest is not required. An option that only selects PHP tests — `--filter`, `--group`,
+`--covers`, `--uses`, `--requires-ext`, the test-id and test-file lists, `--todos` — leaves the JS
+suite out unless `--testsuite` names it, and prints a line saying so, so arming one PHP test never
+waits on the whole JS suite. Named, the suite takes `--filter` through to the runner as its own
+test-name pattern: `--testsuite unit,javascript --filter cart` runs the matching tests of both, and
+the JS tests the pattern leaves out are not reported at all.
 
 **Type tests** (`->typeTests('tests/Types')`) are a folded suite too, named `types`, with the same
 rules: `--exclude-testsuite types` leaves the PHPStan analysis out of a quick run, `--testsuite types`
@@ -130,7 +133,7 @@ says: the dialect is chosen per file, not per suite.
 | `--list-groups` | The groups they belong to |
 | `--list-suites` | The configured test suites |
 | `--list-tests-xml` | The selected tests as XML |
-| `--list-tests-json` | The selected tests as one JSON document, each with its id, file, name, data set and the line it is declared on |
+| `--list-tests-json` | The selected tests as one JSON document, each with its id, file, name, anchor when a document has several test files, data set and the line it is declared on |
 
 Listing happens after selection, so `--list-tests --group slow` lists what
 `--group slow` would run. Two listing options together are an error rather than a

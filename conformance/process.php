@@ -31,7 +31,9 @@ function run_process(array $command, string $cwd, ?array $environment = null): a
         return [255, '', ''];
     }
 
-    $process = \proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', $errorFile, 'w']], $pipes, $cwd, $environment);
+    $null = \PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
+
+    $process = \proc_open($command, [0 => ['file', $null, 'r'], 1 => ['pipe', 'w'], 2 => ['file', $errorFile, 'w']], $pipes, $cwd, $environment);
 
     if ($process === false) {
         \unlink($errorFile);

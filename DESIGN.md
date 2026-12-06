@@ -7864,7 +7864,7 @@ convention.
 
 ### D-200: a foreign name is claimed only when declared
 
-v2's first decision (proposal-v2.md, "Foreign names only when declared"). D-019 turned the
+v2's first decision (WORKING.md, "Foreign names only when declared"). D-019 turned the
 PHPUnit aliases on by itself whenever `phpunit/phpunit` was absent, and D-060 did the same for
 the Mockery names. That is the inference D-199 refuses: the engine decided from the installed
 packages what the project meant. It was also unbounded: a project's own tests could keep
@@ -7958,7 +7958,7 @@ fully qualified, a group with no one namespace left for a hand edit, and nothing
 
 ### D-201: a test carries its line; the listing speaks JSON; a line runs its test
 
-v2's core interfaces (proposal-v2.md, "Editors"), what an editor client needs from the engine
+v2's core interfaces (WORKING.md, "Editors"), what an editor client needs from the engine
 and nothing more: where each test is, a listing a program can parse, and a way to run the
 test at a cursor. The clients themselves are separate packages.
 
@@ -7999,7 +7999,7 @@ test selects all its rows; a line above the first test exits 2 with the line nam
 
 ### D-202: one declaration per case, one rule for every alias map
 
-The owner's review of D-200 (proposal-v2.md, "Foreign names, the run order and analysis").
+The owner's review of D-200 (WORKING.md, "Foreign names, the run order and analysis").
 `PhpUnitCompatibility` and `MockeryCompatibility` did one job by two rules: the first refused
 its map when a real PHPUnit class was already loaded, the second skipped the whole map when
 `Mockery` was loaded and, failing that, each name something had already declared. A skipped
@@ -8031,7 +8031,7 @@ installed Mockery (before this entry: no problem, exit 0).
 D-111 kept real Pest's functions out by a prelude passed as `-d auto_prepend_file`, because
 "nothing inside the process is early enough". The `crucible` script is early enough: it runs
 before it requires the autoloader, and workers, `artisan test` and compat-check's child all
-start through it. The owner's review (proposal-v2.md, "Foreign names, the run order and
+start through it. The owner's review (WORKING.md, "Foreign names, the run order and
 analysis") asked for the step to be always on and independent of any declaration.
 
 - **The family.** `PestHoldBack::mark()` reads `vendor/composer/installed.json` and takes
@@ -8071,7 +8071,7 @@ the same project was refused unless run with `-d auto_prepend_file`.
 
 D-072 put every run-scoped check after the tests, so a PHPStan error was reported minutes
 after it could have been, under tests whose verdict it made worth little. The owner's review
-(proposal-v2.md, "Foreign names, the run order and analysis"): "no sense to run step 2 when
+(WORKING.md, "Foreign names, the run order and analysis"): "no sense to run step 2 when
 step 1 fails", with the existing stop options deciding, "config based".
 
 - **Before the tests.** Command gates and checks run right after `run:start`, through a
@@ -8103,7 +8103,7 @@ check:finish, run:finish.
 
 ### D-205: a run prepares the cache: another version's artifacts flushed, the declarations written
 
-Two facts a tool outside the run needs, written where it reads (proposal-v2.md, "Foreign
+Two facts a tool outside the run needs, written where it reads (WORKING.md, "Foreign
 names, the run order and analysis").
 
 - **Another version's cache is flushed.** `manifest.json` has recorded its writer since D-161,
@@ -8295,3 +8295,239 @@ and none to a file beside it, and is not discovered as a test; a directory with 
 refused by name; `SuiteConfiguration` lists the `crucible.md` above a file beneath it. Armed:
 loading that skipped the Markdown scope failed the first, a configuration list of `Pest.php` alone
 the third.
+
+### D-211: a `.crucible.md` document may hold several test files
+
+The owner, 2026-12-01: a Markdown test document is to hold several test files, PHP and JS
+alike, and to read and run like a workbook — one page, its parts in order, the definitions
+shared. D-208 built one test file per `.md`; this entry makes the file a document.
+
+- **A heading node that holds code is a test file.** ATX headings (`#`–`######`, up to three
+  spaces of indent) nest as Markdown nests them; a node with a `php`/`js` fence directly under it
+  is a test file, a node with none is documentation. No level is privileged: `#`, `##`, `###` mean
+  what the tree means, so a page may put its files at any depth. A file with one heading over its
+  fences is D-208's file, unchanged, and one with no headings is a single unnamed test file.
+  Setext headings (`===`/`---` underlines) are not read: no document in the corpus uses one, and
+  an underline is indistinguishable from prose decoration. A `ts` fence is the JavaScript
+  runner's like `js`: it transpiles it with Vite's Oxc transform, and the map it returns points
+  back at the `.md` line; types are stripped, not checked. A `tsx`/`jsx` fence is refused by the
+  runner, because JSX is not configured.
+- **`@file` splits a heading into test files.** A fence whose first non-blank line is
+  `/** @file Name */` opens a new test file under the heading; a fence without one continues the
+  open file, so an unmarked document is exactly today's. The marker names a file, not a test:
+  `@test` is refused because `TestBuilder` already reads `/@test\b/` as PHPUnit's annotation, and a
+  hyphen is a word boundary, so `@test-file` would be read as one too. Bare `@crucible` is refused
+  for the opposite reason — it is the inline doctest's tag, and `@crucible file X` would be
+  analysed as the expression `file X`. `@crucible-file` is the namespaced spelling, available to a
+  later decision that wants the prefix.
+- **The `php` fences are Crucible's, the `js` ones the JavaScript frontend's.** A document is read
+  by both: this compiler takes its `php` fences as the test file's code, and the JavaScript runner
+  takes its `js` fences as one module, neither reading the other's. A document of `js` alone
+  yields no PHP test file. The JS half runs where `crucible.php` configures a JavaScript suite
+  (`->javascript()`, or its historical alias `->vitest()`); vapor-chamber's `vc-test` is one such
+  runner, and it compiles a Markdown document's `js` blocks line-for-line (its `markdown.mjs`),
+  takes the `.crucible.md` suffix, and leaves a `php`-only document out of its file list.
+- **Each test file compiles to its own file.** Its `php` blocks in order, one `declare`,
+  `__DIR__`/`__FILE__` the `.md`'s, every line its Markdown line — D-208's compile, applied per
+  test file, so one file's `declare(strict_types=1)` and top-level helpers collide with no
+  other's.
+- **The id is the path, or the path and the anchor.** One test file keeps
+  `tests/Foo.crucible.md`, so D-208's ids and any existing selection do not move; several give
+  `tests/Foo.crucible.md#<anchor>`, the anchor from the heading or the `@file` name, the ordinal
+  where two anchors match, and every test's line is still the `.md`'s.
+- **The document runs as a workbook, one worker.** A document's test files are one planning unit,
+  so they run in one worker in document order: a definition one makes is visible to those after
+  it, while its variables are not (a required file's variables belong to the caller), and every
+  test still gets its `uses()` instance and hooks. The document's `beforeAll` hooks run at the
+  start of its group in document order and its `afterAll` hooks after the last test, as one
+  `TestGroup`; tests stay isolated, only definitions are shared, and mutable state must be
+  explicit.
+- **A failure does not hide the tests after it.** The document is one group, so a failing
+  `beforeAll` errors its tests as a group's always does (`TestGroup`), and a failing test body
+  fails only itself: the next test file still runs. A missing definition surfaces as the error of
+  the test that names it, never as a silently skipped page — "when uncertain, run more, never
+  silently select less" (AGENTS.md). The skip-the-rest rule a first draft of this entry held was
+  dropped for that reason.
+- **A filtered run needs no replay.** The document is built whole in every worker — all its test
+  files are required before any selected test runs — so `--filter` on the third test file boots
+  the page's definitions and runs only what it selected.
+- **PHP first, JS second; no scope crosses the gap.** A document's PHP files are one worker, its
+  `js` fences one module in the JavaScript run, and the PHP partition precedes it as a plain run
+  does today. The JavaScript side is one module for the whole document, not one per test file:
+  its tests carry no anchor, an `@file` marker inside a `js` fence is a comment, and an `it()`
+  name repeated across two cells is the runner's own ambiguity, as in any one JavaScript file. A
+  JS file cannot see a PHP definition; only a one-directional side effect (a fixture written
+  before, read after) is expressible.
+
+A document with one heading over its fences compiles exactly as D-208's file did —
+`MarkdownSourceCellsTest` pins `compileCell()` byte-identical to `compile()` — so no existing id or
+line moves. The rule changes a document only when it adds a second heading or an `@file` marker.
+
+Rejected, and why:
+
+- **A sentinel line** (`// ── file: X`) — invisible when rendered, a new lexical convention, and
+  a comment cannot own the prose around a file.
+- **A fence attribute** (`file=X` in the info string) — a test file spans several fences, so it
+  needs an "until the next marked fence" rule, and the parser reads only the info string's first
+  word.
+- **A front-matter manifest** — two structures to keep in sync, stale ranges, raw HTML anchors.
+- **Include/transclusion** — composition rather than one document; a separate idea that stays
+  compatible.
+- **Single-line comment separators** — cannot own prose, and in a heading tree "same level" is a
+  sibling.
+- **Docblock language** (`@lang js`) — a second source of truth against the fence, which is what
+  editors and renderers read.
+- **A docblock per test** — duplicates the name `test('…')` already declares.
+- **A heading-level convention** (`#` page, `##` files, `###` sections) — levels would then mean
+  something the author did not choose, and a page could not move its files deeper.
+- **"cell" and "kernel"** — Jupyter's nouns against Excel's "workbook", and both collide with
+  this codebase's own (`table()` rows, `TestGroup`, worker units, `BlockHook`).
+
+Not built here: the JS frontend itself — it is the JavaScript runner's. For a project that runs
+vapor-chamber's `vc-test`, it already compiles a Markdown document's `js` blocks line-for-line
+(`scripts/vc-test/markdown.mjs`, for `*.test.md`); it now takes the `.crucible.md` suffix too,
+leaves a document with no code block out of its file list (so a PHP-only document is not run there
+as an empty suite), transpiles `ts` with Vite's Oxc transform (its map keeping a failure on the
+`.md`'s line) and refuses `tsx`/`jsx` by name, because JSX is not configured. A project with no
+JavaScript suite and no JavaScript fence is unaffected; a document that holds one is refused by
+name (D-212) rather than run PHP-only.
+
+✓ Built and run. On a one-heading document, `cellsOf()` finds one test file and `compileCell()`
+is byte-identical to D-208's `compile()`, pinned by `MarkdownSourceCellsTest`, so nothing moves.
+Two headings yield `totals` and `discounts`, `@file` splits a heading and an unmarked fence
+continues the open file, a repeated heading gets `-2`, a document with no heading anchors `top`,
+a documentation fence is not a test file, a `js` or `ts` fence is not a PHP test file, and a
+heading inside a fence splits nothing. Run on two fixtures: a
+three-test-file document (cell one `uses(A)`, cell two `uses(B)` and calls a function cell one
+declared) passes 6 of 6 with the split document beside it, serial and `--parallel 2`, and a
+failing first test file leaves the second running (1 failed, 1 passed) — the failure does not
+hide the page. A five-test one-heading document passes unchanged with ids that carry no anchor;
+`--filter` selects across test files; `--run-test-id 'tests/Cart.crucible.md#totals::definitions
+are shared'` round-trips; `--list-tests`, `--list-tests-json` and the human listing show the
+anchor.
+The JavaScript half runs end to end: through `vc-test`, a document with one `php` and one `js`
+block reports one file and one test while a `php`-only document beside it is left out, and a
+failing `js` test reports `JSFails.crucible.md::js fails` with its stack at the `.md`'s line 7;
+through Crucible with `->javascript(binary: …/vc-test)`, the same document reports its `php` and
+`js` tests in one run (3 passed across two documents), and a `php` + `ts` document adds one of
+each (5 passed across three); a failing `ts` test reports `TypedFails.crucible.md::ts fails` with
+its stack at the `.md`'s line 9. `MarkdownSourceCellsTest`,
+`TestIdAnchorTest`, `JavaScriptSuiteTest` and `MarkdownDiscoveryTest` pin the parser, the ids, the
+suite name and the two refusals — the tests it names pass in the full suite.
+`--process-isolation` passes 6 of 6 on the same fixture: each test's process rebuilds the
+document, so the definitions are there. The snapshot id carries the test file's anchor:
+`spatie/phpunit-snapshot-assertions 5.4.0` is a development dependency of this copy, and
+`SnapshotAnchorTest` runs the CLI over two built projects — two test files each declaring a test
+named `same` write `Snap.one__same__1.txt` and `Snap.two__same__1.txt` and compare on the next
+run, where before the anchor joined the basename they shared one file and the second failed; a
+one-heading document still writes `Single__same__1.txt`, so no snapshot moves. Pint with the project's config passes on `src` and
+`tests`; PHPStan level max on both with the tag's pinned `phpstan-strict-rules 2.0.12` reports
+zero errors.
+
+### D-212: the JavaScript tier is a JavaScript suite, not Vitest's
+
+The owner, 2026-12-01: vc-test runs a suite written for Vitest with no Vitest installed, so
+"Crucible's Vitest suite" named a dependency the runner does not have. The tier is a JavaScript
+suite; Vitest is one binary that can serve it.
+
+- **`->javascript(directory, binary, name)` is the name.** It registers D-079's suite and runs
+  `<binary> run --reporter=json` after the PHP suite, folding the results into the same run,
+  report and exit code. The suite is named `javascript` unless told otherwise.
+- **`->vitest()` stays, as D-079's historical spelling.** It is the same call and keeps the name
+  `vitest`, so an existing `crucible.php` and its `--testsuite vitest` do not move.
+- **The binary is any Vitest-compatible runner.** Vitest, or vapor-chamber's `vc-test`, which
+  needs no Vitest package and no `vitest.config`; the `vitest` module a test imports is the
+  runner's own (vc-test aliases it to its runtime). A project that installs neither gets the
+  binary's failure, not a probe from Crucible. It compiles `js` directly and `ts` through Vite's
+  Oxc transform, the map keeping the `.md` line; `tsx`/`jsx` are refused because JSX is not
+  configured.
+- **The listing says JavaScript.** `--list-tests suites` prints `(JavaScript, <dir>)`, with the
+  suite's own name beside it.
+- **A JavaScript fence with no JavaScript suite is refused by name.** Discovery throws rather than
+  let a document's other half never run and read as green — D-211's document, and the same "run
+  more, never silently select less" rule a scope's two forms are refused by.
+
+✓ Built and run. `->javascript(binary: …/vc-test)` on a document holding one `php` and one `js`
+block runs 3 tests across two documents (2 PHP, 1 JS) and `--list-tests suites` prints
+`javascript (JavaScript, .)`; `->vitest(binary: …)` still runs its suite under the name `vitest`.
+The same mixed document with no suite configured fails discovery by name (the message names
+`tests/Mixed.crucible.md` and says "holds a `js` test file, but no JavaScript suite is configured"),
+while a PHP-only document is unaffected. A `ts` fence runs (types stripped, lines kept), and a
+failing one reports the `.md`'s line through both vc-test and Crucible; a `jsx` fence is refused
+by vc-test by name.
+Through `vc-test` alone, the document is one file and one test, and a `php`-only document beside it
+is left out of that suite's file list. Selection was measured on fixtures: `related src/cart.js`
+selects the document that imports it, `related tests/Other.crucible.md` selects that document,
+`--shard=1/2` and `--shard=2/2` split two documents, and `--last-failed` runs only the failed one.
+`--coverage` attributes a `ts` document's imported `src/math.ts` (75% statements, 100% lines, the
+unused function uncovered) and leaves the `.md` out as a test file. vc-test's full default project
+is green on this change: 510 files, 5095 tests, 5082 passed, 13 skipped, 0 failed.
+`JavaScriptSuiteTest` and `MarkdownDiscoveryTest` pin the suite's name and both refusals.
+
+### D-213: the document's identity reaches the runner
+
+The owner, 2026-12-06: D-211 lets two test files of a document declare the same test name, and
+D-212 lets a JavaScript suite be any runner. Reviewing the code under that contract found the
+old per-file assumption still in the runner: isolation grouped by bare name, dependencies
+resolved by bare name, a compiled Markdown symbol was assumed reachable in every worker, a bare
+name in a worker manifest could match two test files, and a suite that merely existed was taken
+as covering a document.
+
+- **The anchor is part of the runner's identity.** `--process-isolation` and
+  `#[RunInSeparateProcess]` group tests by `(anchor, name)`, and the dependency repair pass
+  blocks by the same key, so a later test file's `depends()` waits for its own prerequisite,
+  not the first test of that name; dataset rows still share one.
+- **`depends()` stays inside one test file.** A document may repeat a name (anchors and
+  snapshots need it), but a dependency on a name that occurs twice, or on a test in another test
+  file, is refused by name at discovery: the engine will not guess which cell's test was meant.
+- **A compiled Markdown symbol is not universally reachable.** The compiled file lives outside
+  the project; when discovery declares a function or class from it, `UnitDependencies` answers
+  full discovery rather than assuming every worker's autoloader has it.
+- **A bare name in a worker manifest matches only a unique name.** The full id
+  (`file#anchor::name#dataset`) always matches exactly; a bare name keeps every dataset row of
+  it only when the name is unique in the file.
+- **A JavaScript fence needs a covering suite.** Discovery refuses a document outside every
+  configured suite's directory, not only a document with no suite at all.
+- **A cell that cannot compile is one errored test.** Each Markdown test file is required inside
+  its own closure, so its top-level variables do not leak into the next; a `Throwable` from the
+  require becomes a `compile error` test, and the document's other test files still run.
+- **An anchor is id-safe.** `TestId::fromString()` accepts only `[a-z0-9-]+` between `#` and
+  `::`; a path carrying another `#` is not a valid id.
+
+✓ Built and run on the full tree: `composer check` reports 2136 tests, 2081 passed, 0 failed,
+54 skipped, 1 untested — the untested is the pcov driver, which its own PHP 8.3 CI job runs;
+the skips are the absent oracles, named. With `phpcpd-main/` installed, `DuplicationCheckTest`
+runs against the real detector (7 passed): a clone between a `.php` and a `.crucible.md` is found
+and named `Beta.crucible.md:<line>`, and the compiled `.crucible.md.php` never leaks into the
+report. The canary and the snapshot oracle run in CI.
+Each fix was armed. Reverting the isolation key put both same-named test files in one process
+and `MarkdownIsolationTest` failed (exit 1); reverting the scheduler key made the later test
+file's dependent skip instead of pass; removing the dependency check let both ambiguous
+`depends()` cases through; disabling the compiled-file reachability check made
+`UnitDependencies` report optimized discovery for a Markdown-declared function, and
+`UnitDependenciesMarkdownTest` failed. The other cases are pinned by `MarkdownCellFailureTest`,
+the new `MarkdownDiscoveryTest` cases, and `TestIdAnchorTest`'s anchor-safety case.
+The real phpcpd-next 2.0 detector reports **no clone in `MarkdownSource`** when the oracle is
+installed: the compiled and store writers are now one `cache()`, and the closed and unclosed fence
+branches one `close()`. The remaining 116 clones are the pre-existing baseline; `crucible.php`
+does not gate on them, and they are outside this change.
+
+### D-214: the duplication check inherits phpcpd's thresholds unless the project asks
+
+The class comment said "5 lines and 70 tokens is what the tool considers a clone", but phpcpd
+2.0's own default is 100 tokens: `DuplicationCheck()` reported 117 clones on `src` where
+`phpcpd src` reported 45. The 70 was the panel's explicit choice, not the tool's default.
+
+- **`minLines` and `minTokens` are `?int = null`.** Null is handed to `Phpcpd::detect()`, so
+  the tool's own defaults apply; a caller that wants 70 passes 70. The panel keeps its 70.
+- **Stage 0 triage stays the CLI's.** The adapter reports the engine's clones. At 70 the
+  adapter's 117 equals `phpcpd --no-triage` 117; the CLI's default 116 is one clone in a file
+  triage labels unwired. At 100 both are 45, so the difference is the stage, not the engine.
+- **A preset is declared, never inferred.** `detect(preset: null)` does not auto-detect a
+  framework preset, and the project passes `preset:` when it wants one.
+- **The compiled Markdown is the adapter's addition**, so it scans `.crucible.md` where the CLI
+  scans `.php`; that difference is the product, not a mismatch.
+
+✓ Measured on this working copy: adapter default 45 = `phpcpd` default 45; adapter at 70 = 117;
+adapter at 40 = the tool's 40. `DuplicationCheckTest` pins the constructor defaults to null and
+compares the adapter's `actual` to `Phpcpd::detect()`'s count at null, 70 and 40.

@@ -101,7 +101,7 @@ Some settings worth knowing early:
 | `->impactRule('resources/js', ['browser'])` | Files the dependency graph cannot reach (see §8) |
 | `->environmentFile('.env.testing')` | A file the application loads whose change widens impact/watch; Crucible never reads or creates it (see §8) |
 | `->browser(enabled: true)` | The browser tier (see §10) |
-| `->vitest('resources/js')` | Fold a JavaScript suite into the same run (see §12) |
+| `->javascript('resources/js')` | Fold a JavaScript suite into the same run (see §12) |
 
 A CLI option always beats the same setting here.
 
@@ -210,6 +210,32 @@ A paid order cannot be cancelled.
 it('refuses to cancel a paid order', function (): void {
     expect(Order::paid()->cancel(...))->toThrow(OrderPaid::class);
 });
+```
+````
+
+A document may hold more than one test file (D-211). A heading with its own code is a test
+file; a fence whose first non-blank line is `/** @file Name */` opens another under the same
+heading, and a fence without one continues the open file. Each test file compiles on its own,
+so its `uses()` and prologue are its own, while definitions — functions, classes — are shared
+by the files after it in document order. The document runs as one worker: its `beforeAll`
+hooks run in document order, its `afterAll` hooks after the last test, and its top-level
+variables do not cross files. A one-file document keeps the id it always had; with several,
+the id carries the anchor — `tests/Cart.crucible.md#totals::adds` — and so does the snapshot
+name. A heading slug or an `@file` name is the anchor, with `-2`, `-3` on a repeat.
+
+````md
+# Cart
+
+## Totals
+
+```php
+test('adds the lines', function (): void { /* ... */ });
+```
+
+## Discounts
+
+```php
+test('applies the code', function (): void { /* ... */ });
 ```
 ````
 
@@ -497,9 +523,9 @@ crucible --last-failed      # what failed or errored in the last recorded run
 ```
 
 `--last-failed` reads the result cache's most recent outcome per test. With no failed test in
-the selection it runs the full selection, as Vitest does; it needs the result cache, so
-`--do-not-cache-result` refuses it rather than silently ignoring it. The Vitest suites receive
-their own `--last-failed` at the same time.
+the selection it runs the full selection, as the JavaScript runner does; it needs the result
+cache, so `--do-not-cache-result` refuses it rather than silently ignoring it. The JavaScript
+suites receive their own `--last-failed` at the same time.
 
 A test is selected when the transitive closure of the file declaring it intersects the
 change set. A deletion, a change to `composer.json`/`composer.lock`, the configuration file
@@ -710,29 +736,36 @@ without a reason declares nothing, and a marker that covers no mutant is reporte
 ## 12. JavaScript suites
 
 ```php
-->vitest('resources/js')
+->javascript('resources/js')
+// or, for a runner that speaks Vitest's command line and JSON report:
+->javascript('scripts', binary: 'scripts/vc-test')
 ```
 
-A normal `crucible` run then also runs Vitest and folds every JS test into the same report,
-tally and exit code. Under `--changed` the JS suite narrows through `vitest related`, letting
-Vitest's own module graph decide — Crucible orchestrates rather than reimplementing a second
-dependency walk. A changed module inside one suite's root is offered to the other suites too:
-a package boundary is not necessarily an import boundary, and Vitest decides whether any test
-there reaches it.
+A normal `crucible` run then also runs the JavaScript suite and folds every JS test into the
+same report, tally and exit code. The binary may be Vitest or any runner with Vitest's command
+line and JSON report; Vitest itself is not required. Under `--changed` the JS suite narrows
+through `vitest related`, letting Vitest's own module graph decide — Crucible orchestrates
+rather than reimplementing a second dependency walk. A changed module inside one suite's root
+is offered to the other suites too: a package boundary is not necessarily an import boundary,
+and the runner decides whether any test there reaches it.
 
-The suite is named `vitest`, and selected by that name:
+The suite is named `javascript`, unless `name:` says otherwise, and selected by that name.
+`->vitest()` is the historical spelling: it is the same call and keeps the name `vitest`, so an
+existing `crucible.php` and its `--testsuite vitest` do not move.
 
 ```bash
-crucible --exclude-testsuite vitest          # the PHP tests alone
-crucible --testsuite vitest                  # the JS tests alone
-crucible --filter Cart                       # PHP tests matching Cart; the JS suite is left out, and a line says so
-crucible --testsuite unit,vitest --filter Cart   # both, filtered: Vitest gets the pattern as its own
+crucible --exclude-testsuite javascript       # the PHP tests alone
+crucible --testsuite javascript               # the JS tests alone
+crucible --filter Cart                        # PHP tests matching Cart; the JS suite is left out, and a line says so
+crucible --testsuite unit,javascript --filter Cart   # both, filtered: the runner gets the pattern as its own
 ```
 
-A sharded run forwards `--shard M/N` to Vitest, so the JS suite is sharded with the PHP suite
-instead of repeating whole in every shard. A crashed file, or a `beforeAll()` that throws, is a
-failed `test file` event — not a silent pass — and a non-zero Vitest exit with an all-green
-report becomes a failed suite event.
+A sharded run forwards `--shard M/N` to the runner, so the JS suite is sharded with the PHP
+suite instead of repeating whole in every shard. A crashed file, or a `beforeAll()` that throws,
+is a failed `test file` event — not a silent pass — and a non-zero runner exit with an all-green
+report becomes a failed suite event. A `js` or `ts` fence in a Markdown document belongs to this
+suite; with no suite covering the document, discovery refuses it by name rather than letting the
+page read green.
 
 Test names and data-set names in the human-facing views make control characters visible:
 a data set containing ESC prints as `\u{001B}`, matching PHPUnit 13.4.8, so a stray escape

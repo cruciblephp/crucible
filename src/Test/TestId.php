@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace LucianoPereira\Crucible\Test;
 
 use function hash;
+use function preg_match;
 use function strpos;
 use function substr;
 
@@ -32,11 +33,13 @@ final readonly class TestId
      * @param non-empty-string $file    project-relative path of the declaring file
      * @param non-empty-string $name    declared name within the file
      * @param ?non-empty-string $dataset dataset row key, when parameterized
+     * @param ?non-empty-string $anchor  the test file inside a multi-file document (D-211), else null
      */
     public function __construct(
         public string $file,
         public string $name,
         public ?string $dataset = null,
+        public ?string $anchor = null,
     ) {}
 
     /**
@@ -44,7 +47,10 @@ final readonly class TestId
      */
     public function toString(): string
     {
-        return $this->file . '::' . $this->name . ($this->dataset !== null ? '#' . $this->dataset : '');
+        return $this->file
+            . ($this->anchor !== null ? '#' . $this->anchor : '')
+            . '::' . $this->name
+            . ($this->dataset !== null ? '#' . $this->dataset : '');
     }
 
     /**
@@ -54,6 +60,7 @@ final readonly class TestId
      *
      * @crucible expect(TestId::fromString('a.php::sums#row 1')?->dataset)->toBe('row 1')
      * @crucible expect(TestId::fromString('no separator'))->toBeNull()
+     * @crucible expect(TestId::fromString('a.md#cart::sums')?->anchor)->toBe('cart')
      */
     public static function fromString(string $id): ?self
     {
@@ -63,8 +70,19 @@ final readonly class TestId
             return null;
         }
 
-        $file = substr($id, 0, $separator);
-        $rest = substr($id, $separator + 2);
+        $file   = substr($id, 0, $separator);
+        $rest   = substr($id, $separator + 2);
+        $anchor = null;
+        $hash   = strpos($file, '#');
+
+        if ($hash !== false) {
+            $anchor = substr($file, $hash + 1);
+            $file   = substr($file, 0, $hash);
+
+            if ($file === '' || $anchor === '' || preg_match('/^[a-z0-9-]+$/', $anchor) !== 1) {
+                return null;
+            }
+        }
 
         $marker  = strpos($rest, '#');
         $name    = $marker === false ? $rest : substr($rest, 0, $marker);
@@ -74,7 +92,7 @@ final readonly class TestId
             return null;
         }
 
-        return new self($file, $name, $dataset);
+        return new self($file, $name, $dataset, $anchor);
     }
 
     /**

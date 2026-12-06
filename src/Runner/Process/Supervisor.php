@@ -364,8 +364,8 @@ final class Supervisor
                 continue;
             }
 
-            $remaining     = [];
-            $isolatedNames = [];
+            $remaining      = [];
+            $isolatedGroups = [];
 
             foreach ($group->tests as $test) {
                 $isolated = $this->processIsolation
@@ -378,21 +378,13 @@ final class Supervisor
                     continue;
                 }
 
-                // Dataset rows share a declared name and one worker.
-                if (!in_array($test->id->name, $isolatedNames, true)) {
-                    $isolatedNames[] = $test->id->name;
-                }
+                // Dataset rows share a declared name and one worker; two test files
+                // of a document may also share a name, so the anchor is part of the
+                // key (D-211). Grouping by name alone would put both in one process.
+                $isolatedGroups[($test->id->anchor ?? '') . "\0" . $test->id->name][] = $test;
             }
 
-            foreach ($isolatedNames as $name) {
-                $rows = [];
-
-                foreach ($group->tests as $test) {
-                    if ($test->id->name === $name) {
-                        $rows[] = $test;
-                    }
-                }
-
+            foreach ($isolatedGroups as $rows) {
                 $units[] = $this->unitFor($file, $rows, isolated: true);
             }
 

@@ -1,6 +1,6 @@
 # Crucible PHP — Released capability
 
-_As of 2026-11-30 (D-001..D-207, 2.0.0-beta.1). Every entry traces to a `DESIGN.md` decision
+_As of 2026-12-06 (D-001..D-214, 2.0.0-beta.2). Every entry traces to a `DESIGN.md` decision
 record (D-0xx), written before merge. This file is the record of what **shipped** — which is
 now everything that was scoped; `DESIGN.md` holds the reasoning._
 
@@ -11,6 +11,38 @@ copied from it or from any other project. Sole copyright over every line is a pr
 invariant.
 
 ---
+
+## v2.0.0-beta.2 — 2026-12-06
+
+The second pre-release of the 2.0 line. It adds Markdown test documents and the document's
+identity across the runner; the 2.0 break from beta.1 is unchanged.
+
+- **Markdown test files.** D-208: a `*.crucible.md` is the crucible dialect written in Markdown;
+  its `php` blocks are the file, line N is the Markdown's line, and `__DIR__`/`__FILE__` are the
+  `.md`'s. D-210: a `crucible.md` is the directory's scope, refused beside a `Pest.php`. D-211: a
+  document may hold several test files — headings and `@file` split them, definitions are shared
+  in document order, variables are not, and hooks span the document in one worker; ids and
+  snapshots carry the anchor.
+- **The document's identity reaches the runner.** D-213: isolation and dependency repair group
+  by `(anchor, name)`; a `depends()` on a duplicated name or across test files is refused by
+  name; compiled-Markdown symbols force full discovery; a bare manifest name matches only a
+  unique name; a JavaScript fence needs a covering suite; a cell that cannot compile is one
+  errored test; anchors are `[a-z0-9-]+`.
+- **A JavaScript suite, not Vitest's.** D-212: `->javascript()` runs any binary that speaks
+  Vitest's command line and JSON report; `->vitest()` is the historical alias.
+- **A canary.** D-209: plain PHP checks five known outcomes and the exit code before the
+  self-hosted suite; it is a `.crucible.md` document with two test files.
+- **Duplication thresholds.** D-214: `minLines`/`minTokens` are `?int = null`, so an unset
+  threshold matches `phpcpd`; 70 is the panel's explicit choice.
+- **The full gate.** Pint, Rector, PHPStan max+strict, the canary and `php crucible` are clean on
+  `main`: 2136 tests, 2081 passed, 0 failed, 54 skipped, 1 untested. The untested is the pcov
+  driver on the xdebug matrix; a dedicated PHP 8.3 job runs it with pcov alone. The snapshot
+  oracle is installed in CI; without it, the test skips by name.
+- **What is not here.** The documentation-sample runner (a `text` block as the assertion), the
+  result cache, redundant tests, editors and stamps remain later decisions on 2.x.
+
+The proposal is now `WORKING.md`; `DESIGN.md` holds D-208..D-214; `MANUAL.md` covers Markdown
+documents and JavaScript suites.
 
 ## v2.0.0-beta.1 — 2026-11-30
 

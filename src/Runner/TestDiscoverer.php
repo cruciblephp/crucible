@@ -30,15 +30,18 @@ use ReflectionClass;
 use SplFileInfo;
 
 use function array_any;
+use function array_intersect;
 use function array_unique;
 use function array_values;
 use function class_exists;
 use function file_get_contents;
 use function fwrite;
+use function implode;
 use function in_array;
 use function is_dir;
 use function is_file;
 use function is_subclass_of;
+use function realpath;
 use function register_shutdown_function;
 use function rtrim;
 use function sort;
@@ -104,6 +107,8 @@ final readonly class TestDiscoverer
             }
 
             foreach ($this->filesOf($suite->directories, $suite->files, $suffixes === [] ? [$suite->suffix] : $suffixes, $workingDirectory) as $file) {
+                $this->assertMarkdownRunnable($file, $configuration, $workingDirectory);
+
                 $group = $this->groupFrom($file, $workingDirectory);
 
                 if ($group instanceof \LucianoPereira\Crucible\Test\TestGroup && $group->tests !== []) {
@@ -171,6 +176,8 @@ final readonly class TestDiscoverer
             if (!is_file($file)) {
                 continue;
             }
+
+            $this->assertMarkdownRunnable($file, $configuration, $workingDirectory);
 
             $group = $this->groupFrom($file, $workingDirectory);
 
@@ -552,6 +559,59 @@ final readonly class TestDiscoverer
         // Native, because every candidate below comes from the
         // filesystem and is compared against these prefixes.
         return WorkingDirectory::native($workingDirectory->absolute($path));
+    }
+
+    /**
+     * A document's `js` and `ts`/`tsx`/`jsx` fences belong to the JavaScript suite (D-211, D-212);
+     * with no such suite configured they would never run, and the document would read as a page
+     * whose other half is green. Refused by name, as a scope's two forms are: run more, never
+     * silently select less. With a suite configured the runner owns those fences and refuses what
+     * it cannot compile (`tsx`/`jsx`), so this reads the file only when nothing else would.
+     *
+     * @param non-empty-string $file absolute
+     */
+    private function assertMarkdownRunnable(string $file, Configuration $configuration, WorkingDirectory $workingDirectory): void
+    {
+        if (!MarkdownSource::isMarkdown($file)) {
+            return;
+        }
+
+        $languages  = MarkdownSource::fenceLanguages($file);
+        $javascript = array_intersect($languages, ['js', 'javascript', 'mjs', 'ts', 'typescript', 'tsx', 'jsx']);
+
+        if ($javascript === []) {
+            return;
+        }
+
+        if ($configuration->vitest === []) {
+            throw new ConfigurationException(sprintf(
+                '%s holds a JavaScript test file, but no JavaScript suite is configured: add '
+                . '->javascript(binary: ...) (or ->vitest(binary: ...)) to crucible.php, or remove the code fence.',
+                $this->relative($file, $workingDirectory),
+            ));
+        }
+
+        $resolved = realpath($workingDirectory->absolute($file));
+        $absolute = WorkingDirectory::portable($resolved === false ? $workingDirectory->absolute($file) : $resolved);
+        $roots    = [];
+
+        foreach ($configuration->vitest as $suite) {
+            $resolved = realpath($workingDirectory->absolute($suite->directory));
+            $root     = rtrim(WorkingDirectory::portable($resolved === false ? $workingDirectory->absolute($suite->directory) : $resolved), '/');
+
+            $roots[] = $suite->directory;
+
+            if ($absolute === $root || str_starts_with($absolute, $root . '/')) {
+                return;
+            }
+        }
+
+        throw new ConfigurationException(sprintf(
+            '%s holds a JavaScript test file, but no configured JavaScript suite covers it; '
+            . 'a suite root is %s. Add ->javascript(<directory>) for this document, or remove the code fence.',
+            $this->relative($file, $workingDirectory),
+            implode(', ', $roots),
+        ));
     }
 
     /**

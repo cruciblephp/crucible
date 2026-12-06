@@ -19,6 +19,7 @@ use LucianoPereira\Crucible\Test\TestGroup;
 use function array_filter;
 use function array_map;
 use function array_values;
+use function count;
 use function in_array;
 use function is_array;
 use function is_bool;
@@ -138,9 +139,11 @@ final readonly class WorkerManifest
     /**
      * Narrows discovered groups to this manifest's work: groups whose
      * file no unit names are dropped; a unit with a test list keeps
-     * the entries it names — a declared name keeps every dataset row
-     * of it, a full id string (file::name#dataset) keeps exactly that
-     * row, so supervisor-side selection survives the process boundary.
+     * the entries it names — a full id string (file#anchor::name#dataset)
+     * keeps exactly that row, and a bare declared name keeps every
+     * dataset row of it when that name is unique in the file. A name
+     * shared by two test files of a document (D-211) needs the full id,
+     * so the selection survives the process boundary unambiguously.
      *
      * @param list<TestGroup> $groups
      *
@@ -186,10 +189,16 @@ final readonly class WorkerManifest
                 continue;
             }
 
+            $keysByName = [];
+
+            foreach ($group->tests as $test) {
+                $keysByName[$test->id->name][($test->id->anchor ?? '') . "\0" . $test->id->name] = true;
+            }
+
             $tests = array_values(array_filter(
                 $group->tests,
-                static fn(TestDefinition $test): bool => in_array($test->id->name, $names, true)
-                    || in_array($test->id->toString(), $names, true),
+                static fn(TestDefinition $test): bool => in_array($test->id->toString(), $names, true)
+                    || (count($keysByName[$test->id->name] ?? []) === 1 && in_array($test->id->name, $names, true)),
             ));
 
             if ($tests !== []) {

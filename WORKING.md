@@ -1,13 +1,79 @@
-# Crucible v2 — proposal
+# Crucible v2 — working notes
 
-**Status:** proposal, not a decision. No v2 code lands until a `D-xxx` records the
-contract. This document is input for that decision; it is not a roadmap. This revision
-replaces "Own namespace only" with "Foreign names only when declared", limits 2.0 to that
-break and the core's interfaces, and closes the defects a review of the first draft found
-in stamps, the cache and the gate. D-200 to D-207 record what is built. `main` is now the
-v2 line and ships as pre-releases until 2.0 is stable; `v1`, also published as `1.x`, keeps
-the 1.x line in maintenance (1.5.1, 2026-11-30). "Open decisions" lists what waits on the
-owner.
+**Status:** working notes, not a proposal and not a handoff. This file records direction,
+measurements and open questions; it is not a contract and nothing in it is a requirement.
+The binding contract is a `D-xxx` entry in `DESIGN.md`, and what shipped is `RELEASE.md`.
+Where this file and a decision differ, the decision wins. Renamed from `proposal-v2.md` on
+2026-12-06; below, "the proposal" means these notes.
+
+2.0 is still the break behind "Foreign names only when declared" and the core's interfaces.
+D-200 to D-212 record what is built. `main` is the v2 line and ships as pre-releases until
+2.0 is stable; `v1`, also published as `1.x`, keeps the 1.x line in maintenance (1.5.1,
+2026-11-30). "Open decisions" lists what waits on the owner.
+
+## What changed from the proposal, and why
+
+The name changed because the old one invited the wrong reading. A proposal sounds like a
+handoff to implement literally; these are working notes, and the decisions are the contract.
+
+- **Markdown tests became a file dialect, not a sample runner.** The first draft made a
+  fenced block a script and the `text` block under it the assertion. That model needs
+  output normalization, `not run` comments and stamps to stay honest, and it cannot use
+  datasets, `uses()`, hooks, coverage or snapshots. D-208 makes a `.crucible.md` the
+  crucible dialect written in Markdown: its `php` blocks are the file, and assertions are
+  calls. D-210 makes the scope Markdown too; D-211 lets one document hold several test
+  files, sharing definitions but not mutable state. Assertions are a stronger contract
+  than transcripts, and Markdown then gets the engine's whole feature set. The doc-sample
+  runner is a different product and a later decision; it is not a prerequisite here.
+- **The JavaScript tier stopped naming Vitest.** D-212 registers a JavaScript suite and
+  runs any binary that speaks Vitest's command line and JSON report; `->vitest()` remains
+  the historical alias. Crucible orchestrates a runner; it should not take the runner's
+  name.
+- **A canary runs before the self-hosted suite.** D-209 runs four tests with known
+  outcomes in plain PHP and checks the event stream and exit code. A suite that runs on
+  itself can go green with itself; the canary is the check that does not need an oracle.
+- **The 2.0 bar did not move.** The Markdown work is a 2.x decision, not part of 2.0's
+  break and core interfaces. "Built" is used only where a `D-xxx` and its measurement
+  exist.
+
+## Status
+
+**Built and measured on this working copy, 2026-12-06.**
+
+- D-208: a `.crucible.md` is the crucible dialect written in Markdown; D-210: `crucible.md`
+  is its scope; D-211: one document holds several test files, sharing definitions but not
+  state; D-212: the JavaScript suite is runner-agnostic.
+- D-213: the document's identity reaches the runner. Isolation groups by `(anchor, name)`;
+  the dependency repair pass blocks by the same key, so a later test file's `depends()` waits
+  for its own prerequisite; `depends()` is refused across a duplicated name or another test
+  file; a compiled Markdown symbol forces full discovery; a bare worker-manifest name matches
+  only a unique name; a JavaScript fence needs a covering suite; a cell that cannot compile is
+  one errored test; an anchor is `[a-z0-9-]+`.
+- D-209: the canary is built here and green, with a two-file fixture (`conformance/canary.php`).
+- D-214: the duplication check inherits phpcpd's own thresholds (`null`); the panel's 70 is an
+  explicit choice, not the adapter's default.
+
+**Evidence.** `composer check` on `main` reports 2136 tests, 2081 passed, 0 failed, 54
+skipped, 1 untested — the untested is the pcov driver, which its own PHP 8.3 CI job runs; the
+skips are the absent oracles, named. With `phpcpd-main/` installed, `DuplicationCheckTest` runs
+against the real detector (7 passed) and names the `.crucible.md` clone by its Markdown line;
+without it, those tests skip. `MarkdownWorkbookTest` pins shared definitions, hook order, a
+filtered run that still builds the earlier files, and one worker under `--parallel`;
+`MarkdownScope.crucible.md` pins the `crucible.md` scope; `MarkdownCacheTest` pins the prune;
+`SnapshotAnchorTest` runs with the independent spatie/PHPUnit oracle or skips by name. The
+Markdown CLI tests share one `MarkdownProject` utility, and the detector reports no clone in
+`tests` when the oracle is installed. Each identity fix was armed: reverting the isolation key,
+the dependency check, or the compiled-symbol check makes its test fail.
+
+**Open.**
+
+- The pcov driver is untested on the xdebug matrix by driver separation; the dedicated PHP 8.3
+  job runs it. The snapshot oracle is installed in CI; without it, the test skips by name.
+- The documentation-sample runner from the earlier draft is a separate product, not a
+  prerequisite here.
+
+**What "built" means here.** A decision and a measurement, not a proposal line that has been
+implemented.
 
 ## The idea
 

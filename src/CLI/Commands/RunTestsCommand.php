@@ -2392,7 +2392,7 @@ final class RunTestsCommand
             }
 
             foreach ($configuration->vitest as $suite) {
-                print ' - ' . $suite->name . ' (Vitest, ' . $suite->directory . ')' . PHP_EOL;
+                print ' - ' . $suite->name . ' (JavaScript, ' . $suite->directory . ')' . PHP_EOL;
             }
 
             foreach ($configuration->typeTests as $suite) {
@@ -2483,6 +2483,7 @@ final class RunTestsCommand
                         'id'   => $test->id->toString(),
                         'file' => $test->id->file,
                         'name' => $test->id->name,
+                        ...($test->id->anchor === null ? [] : ['anchor' => $test->id->anchor]),
                         ...($test->id->dataset === null ? [] : ['dataset' => $test->id->dataset]),
                         ...($test->line === null ? [] : ['line' => $test->line]),
                     ];
@@ -2510,7 +2511,7 @@ final class RunTestsCommand
             foreach ($group->tests as $test) {
                 print $what === 'test-ids'
                     ? $test->id->toString() . PHP_EOL
-                    : ' - ' . $group->name . '::' . $test->id->name . $this->dataSetSuffix($test->id->dataset) . PHP_EOL;
+                    : ' - ' . $group->name . ($test->id->anchor === null ? '' : '#' . $test->id->anchor) . '::' . $test->id->name . $this->dataSetSuffix($test->id->dataset) . PHP_EOL;
             }
         }
     }

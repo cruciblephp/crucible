@@ -16,9 +16,9 @@ declare(strict_types=1);
  * at all (an assertion that always passes, a thrown error read as a pass, an
  * exit code that is always 0) turns the suite green with it. Conformance
  * catches that against PHPUnit, but only where the oracle is installed. This
- * needs no oracle: it runs Crucible on conformance/canary, whose four tests
- * have known outcomes, and compares the exit code and every test's outcome
- * from the event stream with what is known.
+ * needs no oracle: it runs Crucible on conformance/canary, whose tests have
+ * known outcomes, and compares the exit code and every test's outcome from
+ * the event stream with what is known.
  */
 
 require __DIR__ . '/process.php';
@@ -74,7 +74,7 @@ function canary_check(string $root, string $label, array $arguments, int $exitCo
     ));
 
     [$exit, $stdout, $stderr] = \run_process(
-        ['php', $root . '/crucible', '--configuration', $tmp . '/crucible-config.php', '--log-events-json', $tmp . '/events.ndjson', ...$arguments],
+        [PHP_BINARY, $root . '/crucible', '--configuration', $tmp . '/crucible-config.php', '--log-events-json', $tmp . '/events.ndjson', ...$arguments],
         $tmp,
     );
 
@@ -110,6 +110,7 @@ $problems = [
         'it fails on an assertion'                            => 'fail',
         'it errors on an exception nobody expected'           => 'error',
         'it fails when an expected exception is never thrown' => 'fail',
+        'it passes in a second file'                          => 'pass',
     ]),
     ...\canary_check($root, 'the passing test alone', ['--filter', 'it passes$'], 0, [
         'it passes' => 'pass',

@@ -854,25 +854,45 @@ final class Builder
     }
 
     /**
-     * Orchestrate a JavaScript suite through Vitest (D-079). A normal
-     * `crucible` run spawns `vitest run --reporter=json` in this directory
-     * after the PHP suite and folds its results into the same run,
-     * report, and exit code — one command for the whole stack.
+     * Orchestrate a JavaScript suite (D-212): a normal `crucible` run spawns
+     * `<binary> run --reporter=json` in this directory after the PHP suite and
+     * folds its results into the same run, report, and exit code — one command
+     * for the whole stack.
      *
-     *     ->vitest('resources/js')
+     *     ->javascript('resources/js')                       // Vitest, if installed
+     *     ->javascript(binary: 'scripts/vc-test')            // vapor-chamber's runner
      *
-     * The suite is named `vitest` unless told otherwise, and that name is
-     * what `--testsuite` and `--exclude-testsuite` select it by (D-125).
+     * The binary is any runner that speaks Vitest's command line and JSON
+     * report; Vitest itself is not required. The suite is named `javascript`
+     * unless told otherwise, and that name is what `--testsuite` and
+     * `--exclude-testsuite` select it by (D-125).
      *
-     * @param non-empty-string  $directory the JS project root (holds package.json and vitest)
-     * @param ?non-empty-string $binary    the vitest executable; null = `<directory>/node_modules/.bin/vitest`
+     * @param non-empty-string  $directory the JS project root (holds package.json)
+     * @param ?non-empty-string $binary    the runner executable; null = `<directory>/node_modules/.bin/vitest`
      * @param non-empty-string  $name      the suite's name on the command line
      */
-    public function vitest(string $directory = '.', ?string $binary = null, string $name = 'vitest'): self
+    public function javascript(string $directory = '.', ?string $binary = null, string $name = 'javascript'): self
     {
         $this->vitestSuites[] = new VitestSuite($directory, $binary, name: $name);
 
         return $this;
+    }
+
+    /**
+     * Orchestrate a JavaScript suite through Vitest (D-079). The historical name for
+     * {@see javascript()}, kept so a `crucible.php` that says `->vitest(...)` keeps working and
+     * its suite keeps the `vitest` name it is selected by; the binary may still be any
+     * Vitest-compatible runner, vc-test included.
+     *
+     *     ->vitest('resources/js')
+     *
+     * @param non-empty-string  $directory the JS project root (holds package.json)
+     * @param ?non-empty-string $binary    the runner executable; null = `<directory>/node_modules/.bin/vitest`
+     * @param non-empty-string  $name      the suite's name on the command line
+     */
+    public function vitest(string $directory = '.', ?string $binary = null, string $name = 'vitest'): self
+    {
+        return $this->javascript($directory, $binary, $name);
     }
 
     /**

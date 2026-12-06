@@ -277,11 +277,11 @@ final readonly class Scheduler
      */
     private function repaired(TestGroup $group): TestGroup
     {
-        /** @var array<string, list<TestDefinition>> $blocks name → dataset rows, in scheduled order */
+        /** @var array<string, list<TestDefinition>> $blocks anchor\0name → dataset rows, in scheduled order */
         $blocks = [];
 
         foreach ($group->tests as $test) {
-            $blocks[$test->id->name][] = $test;
+            $blocks[($test->id->anchor ?? '') . "\0" . $test->id->name][] = $test;
         }
 
         /** @var array<string, true> $emitted */
@@ -293,22 +293,25 @@ final readonly class Scheduler
         do {
             $progressed = false;
 
-            foreach ($blocks as $name => $block) {
-                if (isset($emitted[$name])) {
+            foreach ($blocks as $key => $block) {
+                if (isset($emitted[$key])) {
                     continue;
                 }
 
+                $anchor = $block[0]->id->anchor ?? '';
+
                 $ready = array_all(
                     $block[0]->dependencies,
-                    static fn(string $dependency): bool => isset($emitted[$dependency]) || !isset($blocks[$dependency]),
+                    static fn(string $dependency): bool => isset($emitted[$anchor . "\0" . $dependency])
+                        || !isset($blocks[$anchor . "\0" . $dependency]),
                 );
 
                 if (!$ready) {
                     continue;
                 }
 
-                $emitted[$name] = true;
-                $progressed     = true;
+                $emitted[$key] = true;
+                $progressed    = true;
 
                 foreach ($block as $test) {
                     $ordered[] = $test;
@@ -317,8 +320,8 @@ final readonly class Scheduler
         } while ($progressed);
 
         // Whatever never became ready is cyclic: emit in scheduled order.
-        foreach ($blocks as $name => $block) {
-            if (!isset($emitted[$name])) {
+        foreach ($blocks as $key => $block) {
+            if (!isset($emitted[$key])) {
                 foreach ($block as $test) {
                     $ordered[] = $test;
                 }

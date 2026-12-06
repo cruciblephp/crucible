@@ -121,6 +121,8 @@ Kept solely to *run*. No source in either is a design input — see `DESIGN.md`.
 | `livewire-oracle` | Livewire tests skip, named |
 | `phpunit-main` / `mockery-main` | `composer conformance` cannot run; `analyse:oracles` skips its compatibility tier |
 | `phpcpd-main` | the duplication check's tests skip, named |
+| `snapshot-oracle` | `SnapshotAnchorTest` skips, named |
+| `pcov` | the pcov driver test is untested; the dedicated PHP 8.3 job runs it |
 | `livewire-oracle` | `analyse:oracles` skips its bridge tier |
 
 A skip is reported, never silent. If you want the full suite proven locally, build all of the
@@ -155,6 +157,30 @@ even when the value would have been its default — and it is why 2.0's granted 
 cannot be passed while 1.4 is still supported. The full consumer contract — the six asks and their
 status, what Crucible does *not* need built, and the proposed shape for the deferred ones — is
 `PHPCPD.md`, taken in from phpcpd-next on 2026-09-03 so the consumer carries its own requirements.
+
+## The snapshot oracle
+
+`SnapshotAnchorTest` runs the real `spatie/phpunit-snapshot-assertions` with the real PHPUnit,
+in a vendor of its own: the self-hosted suite refuses a real PHPUnit beside its alias map
+(D-202), so the oracle must not be installed in the project's `vendor/`.
+
+Point `CRUCIBLE_SNAPSHOT_ORACLE` at its `vendor/autoload.php`, or install it at the gitignored
+`snapshot-oracle/`:
+
+```bash
+mkdir snapshot-oracle && cd snapshot-oracle
+composer require spatie/phpunit-snapshot-assertions:5.4.0
+```
+
+The test's temporary `crucible.php` passes that autoloader to `->bootstrap()`, so the child
+process has the real TestCase and the trait while the parent suite stays clean.
+
+## The pcov driver
+
+`CoverageTest`'s pcov test is `#[RequiresPhpExtension('pcov')]`. A process can prove one driver:
+with xdebug loaded, `DriverFactory` picks xdebug and the pcov test is **untested**, not skipped.
+CI carries a dedicated PHP 8.3 job with pcov alone; locally, run it with `php8.3` and the
+`php8.3-pcov` driver.
 
 ## Static analysis needs them too
 

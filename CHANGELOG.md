@@ -2,6 +2,31 @@
 
 Every release, as it ships. RELEASE.md is the full record of what shipped, each entry traced to its decision record.
 
+## v2.0.0-beta.2 — 2026-12-06
+
+The second pre-release of the 2.0 line: Markdown documents, the document's identity across the
+runner, the canary, and the duplication adapter's own defaults.
+
+- A `.crucible.md` may hold several test files (D-211): a heading with its own code is one,
+  `/** @file Name */` opens another, and each keeps its own `uses()` and prologue while sharing
+  definitions in document order. Ids and snapshots carry the anchor (`path#anchor::name`); the
+  document runs in one worker with its hooks in order.
+- The document's identity reaches the runner (D-213): isolation and the dependency repair pass
+  group by `(anchor, name)`; a `depends()` on a duplicated name or across test files is refused
+  by name; a compiled-Markdown symbol forces full discovery; a bare worker-manifest name matches
+  only a unique name; a JavaScript fence needs a covering suite; a cell that cannot compile is
+  one errored test; anchors are `[a-z0-9-]+`.
+- The JavaScript tier is a JavaScript suite (D-212), run by any Vitest-compatible binary;
+  `->vitest()` remains the historical alias and keeps its name.
+- `crucible.md` is a Markdown suite scope (D-210), refused beside a `Pest.php`.
+- The canary (D-209) runs before the self-hosted suite; the snapshot id test runs against an
+  independent spatie/PHPUnit oracle, and the pcov driver test has its own PHP 8.3 CI job.
+- The duplication check inherits phpcpd's thresholds when unset (D-214); 70 remains the panel's
+  explicit choice.
+- The proposal is `WORKING.md`; the manual covers Markdown documents and JavaScript suites.
+- Full gate: 2136 tests, 2081 passed, 0 failed, 54 skipped, 1 untested (pcov, run in its own CI
+  job); Pint, Rector, PHPStan max+strict, and the canary clean.
+
 ## v2.0.0-beta.1 — 2026-11-30
 
 The first pre-release of the 2.0 line: the break behind "foreign names only when declared" and the core's interfaces. The rest of the proposal (Markdown tests, stamps, orchestration, the result cache, redundant tests, editors) lands as its own decisions on 2.x.

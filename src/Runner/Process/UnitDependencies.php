@@ -241,6 +241,13 @@ final readonly class UnitDependencies
             return false;
         }
 
+        if (MarkdownSource::isCompiled($real)) {
+            // A compiled Markdown test file lives outside the project and is required by
+            // the dialect that names it. No autoloader loads it in every worker, so a
+            // symbol it declares is not reachable by assumption (D-211).
+            return false;
+        }
+
         if (self::inProject($real, $root) === null) {
             // Vendor code and code outside the project load the same way
             // in every process: Composer, not discovery.
