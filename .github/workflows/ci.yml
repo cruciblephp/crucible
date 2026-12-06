@@ -181,6 +181,33 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.php-version == '8.5'
         run: XDEBUG_MODE=coverage php crucible --coverage
 
+  pcov:
+    name: "The pcov driver (PHP 8.3, pcov only)"
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # xdebug and pcov cannot both prove their own driver in one process:
+      # DriverFactory picks one. This job carries pcov alone, on the PHP the
+      # runner's pcov build collects under, so the pcov test is run rather
+      # than left untested.
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2.37.2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pcov
+          coverage: pcov
+          tools: composer:v2
+
+      - run: composer install --no-interaction --no-progress
+
+      - name: pcov is loaded
+        run: |
+          php -r 'exit(extension_loaded("pcov") ? 0 : 1);'
+
+      - name: The pcov driver collects the inclusive mode
+        run: php crucible --fail-on-skipped --filter 'ThePcovDriverCollects'
+
   conformance:
     name: Conformance against the real phpunit and mockery
     runs-on: ubuntu-latest

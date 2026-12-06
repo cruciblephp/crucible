@@ -16,6 +16,7 @@ use LucianoPereira\Crucible\Extension\Artifact\Claim;
 use LucianoPereira\Crucible\Extension\Duplication\DuplicationCheck;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use LucianoPereira\Crucible\Framework\TestCase;
+use ReflectionClass;
 
 use function class_exists;
 use function dirname;
@@ -97,20 +98,7 @@ final class DuplicationCheckTest extends TestCase
     {
         $this->requireOracle();
 
-        $this->write('Alpha.php', 'Alpha');
-        $this->write('Beta.php', 'Beta');
-
-        $claim = $this->claim(new DuplicationCheck(paths: [$this->scratch], minTokens: 40));
-
-        self::assertGreaterThan(0, $claim->actual, 'two identical bodies are a clone');
-        self::assertSame(0, $claim->expected);
-
-        // The detail is the only part that tells anyone what to do.
-        $detail = $claim->detail;
-
-        if ($detail === null) {
-            self::fail('duplication was found but nowhere named');
-        }
+        $detail = $this->detailOf($this->twoClones());
 
         self::assertStringContainsString('Alpha.php', $detail);
         self::assertStringContainsString('Beta.php', $detail);
@@ -121,13 +109,48 @@ final class DuplicationCheckTest extends TestCase
     {
         $this->requireOracle();
 
-        $this->write('Alpha.php', 'Alpha');
-        $this->write('Beta.php', 'Beta');
-
-        $claim = $this->claim(new DuplicationCheck(paths: [$this->scratch], maxClones: 99, minTokens: 40));
+        $claim = $this->claim($this->twoClones(maxClones: 99));
 
         self::assertSame(99, $claim->expected, 'the plugin reports the threshold it was given');
         self::assertNull($claim->detail, 'within tolerance there is nothing to act on');
+    }
+
+    /**
+     * The adapter does not impose its own thresholds: null means the tool's default, and an
+     * explicit value is what the tool is given.
+     */
+    public function testTheAdaptersThresholdsAreTheToolsOwnWhenUnset(): void
+    {
+        $constructor = (new ReflectionClass(DuplicationCheck::class))->getConstructor();
+
+        self::assertNotNull($constructor);
+
+        $defaults = [];
+
+        foreach ($constructor->getParameters() as $parameter) {
+            $defaults[$parameter->getName()] = $parameter->getDefaultValue();
+        }
+
+        self::assertArrayHasKey('minLines', $defaults);
+        self::assertArrayHasKey('minTokens', $defaults);
+        self::assertNull($defaults['minLines'], 'minLines must inherit the tool default');
+        self::assertNull($defaults['minTokens'], 'minTokens must inherit the tool default');
+    }
+
+    public function testTheAdapterPassesTheThresholdsToTheTool(): void
+    {
+        $this->requireOracle();
+
+        foreach ([null, 70, 40] as $tokens) {
+            $claim = $this->claim($this->twoClones($tokens));
+            $tool  = \LucianoPereira\PhpcpdNext\Phpcpd::detect(paths: [$this->scratch], minTokens: $tokens);
+
+            self::assertSame(
+                $tool->count(),
+                $claim->actual,
+                'minTokens=' . ($tokens === null ? 'default' : (string) $tokens),
+            );
+        }
     }
 
     /** The artifact, narrowed: a check that presents anything else is a defect in itself. */
@@ -140,6 +163,32 @@ final class DuplicationCheckTest extends TestCase
         }
 
         return $artifact;
+    }
+
+    /** The two identical bodies the oracle always finds, and a check over them. */
+    private function twoClones(?int $minTokens = 40, int $maxClones = 0): DuplicationCheck
+    {
+        $this->write('Alpha.php', 'Alpha');
+        $this->write('Beta.php', 'Beta');
+
+        return new DuplicationCheck(paths: [$this->scratch], maxClones: $maxClones, minTokens: $minTokens);
+    }
+
+    /** The detail of a check that found something, failing when it names nowhere. */
+    private function detailOf(DuplicationCheck $check): string
+    {
+        $claim = $this->claim($check);
+
+        self::assertGreaterThan(0, $claim->actual, 'a clone was expected');
+        self::assertSame(0, $claim->expected);
+
+        $detail = $claim->detail;
+
+        if ($detail === null) {
+            self::fail('duplication was found but nowhere named');
+        }
+
+        return $detail;
     }
 
     private function requireOracle(): void

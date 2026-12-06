@@ -45,8 +45,13 @@ use function sprintf;
  *
  *     ->extension(new DuplicationCheck(paths: ['src'], preset: 'laravel'))
  *
- * The defaults are phpcpd's own, not opinions of Crucible's: 5 lines and
- * 70 tokens is what the tool considers a clone unless told otherwise.
+ * The defaults are phpcpd's own, not opinions of Crucible's: when the
+ * caller says nothing, `null` is handed to the tool, so its own thresholds
+ * (5 lines, 100 tokens in 2.0) apply and a run with no opinion matches
+ * `phpcpd`. A project that wants 70 passes it. Two CLI stages are not
+ * replicated: Stage 0 triage (the adapter reports the engine's clones) and
+ * framework-preset auto-detection (a preset is declared in `crucible.php`,
+ * never inferred).
  *
  * @phpcpd-keep Constructed by the USER in crucible.php, never by Crucible, so no
  * reference to it can exist in src/. `keep` rather than `planned`: it is wired
@@ -57,6 +62,8 @@ final readonly class DuplicationCheck implements Check
     /**
      * @param list<non-empty-string>|non-empty-string $paths     directories to scan; a preset supplies its own when this is empty
      * @param int<0, max>                             $maxClones how many clones the project tolerates — 0 is the point of the check
+     * @param ?int                                    $minLines  null = phpcpd's default (5)
+     * @param ?int                                    $minTokens null = phpcpd's default (100 in 2.0); a project may ask for 70
      * @param list<non-empty-string>                  $exclude   substring/glob patterns to skip, merged after a preset's
      * @param list<non-empty-string>                  $suffixes  file suffixes to include
      * @param ?non-empty-string                       $preset    a phpcpd preset name, e.g. 'laravel'
@@ -65,8 +72,8 @@ final readonly class DuplicationCheck implements Check
     public function __construct(
         private array|string $paths = [],
         private int $maxClones = 0,
-        private int $minLines = 5,
-        private int $minTokens = 70,
+        private ?int $minLines = null,
+        private ?int $minTokens = null,
         private array $exclude = [],
         private array $suffixes = ['.php'],
         private ?string $preset = null,
