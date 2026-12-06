@@ -63,9 +63,10 @@ scopes, so a change to it selects them.
 
 ```php
 it('lists a crucible.md as configuration above the files beneath it', function (): void {
-    $root = dirname(__DIR__, 3);
-    $file = $root . '/tests/_fixtures/dialect-detection/markdown-scope/Inner/Scoped.crucible.md';
+    $root     = dirname(__DIR__, 3);
+    $fixtures = $root . DIRECTORY_SEPARATOR . 'tests' . DIRECTORY_SEPARATOR . '_fixtures' . DIRECTORY_SEPARATOR . 'dialect-detection' . DIRECTORY_SEPARATOR . 'markdown-scope';
+    $file     = $fixtures . DIRECTORY_SEPARATOR . 'Inner' . DIRECTORY_SEPARATOR . 'Scoped.crucible.md';
 
-    expect(SuiteConfiguration::above($root, $file))->toContain($root . '/tests/_fixtures/dialect-detection/markdown-scope/crucible.md');
+    expect(SuiteConfiguration::above($root, $file))->toContain($fixtures . DIRECTORY_SEPARATOR . 'crucible.md');
 });
 ```

@@ -31,12 +31,10 @@ use function min;
 use function mkdir;
 use function preg_match;
 use function preg_replace;
+use function realpath;
 use function rename;
-use function rtrim;
 use function sprintf;
 use function str_ends_with;
-use function str_replace;
-use function str_starts_with;
 use function strlen;
 use function strspn;
 use function strtolower;
@@ -85,10 +83,14 @@ final class MarkdownSource
     /** Whether `$file` is a file this class compiled, not a source file (D-211). */
     public static function isCompiled(string $file): bool
     {
-        $normalized = str_replace('\\', '/', $file);
-        $prefix     = rtrim(str_replace('\\', '/', sys_get_temp_dir()), '/') . '/' . self::CACHE . '/';
+        if (!str_ends_with($file, '.php')) {
+            return false;
+        }
 
-        return str_starts_with($normalized, $prefix) && str_ends_with($normalized, '.php');
+        $directory = realpath(sys_get_temp_dir() . DIRECTORY_SEPARATOR . self::CACHE);
+        $parent    = realpath(dirname($file));
+
+        return $directory !== false && $parent !== false && $parent === $directory;
     }
 
     /**
