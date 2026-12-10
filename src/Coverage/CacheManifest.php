@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace LucianoPereira\Crucible\Coverage;
 
 use LucianoPereira\Crucible\Filesystem\AtomicFile;
+use LucianoPereira\Crucible\Filesystem\VersionedJson;
 use LucianoPereira\Crucible\Version;
 
 use function array_keys;
@@ -114,16 +115,9 @@ final class CacheManifest
      */
     public static function artifacts(string $directory): array
     {
-        $file = $directory . '/' . self::FILE;
+        $decoded = VersionedJson::read($directory . '/' . self::FILE, self::VERSION);
 
-        if (!is_file($file)) {
-            return [];
-        }
-
-        $contents = file_get_contents($file);
-        $decoded  = $contents === false ? null : json_decode($contents, true);
-
-        if (!is_array($decoded) || ($decoded['version'] ?? null) !== self::VERSION || !is_array($decoded['artifacts'] ?? null)) {
+        if ($decoded === null || !is_array($decoded['artifacts'] ?? null)) {
             return [];
         }
 

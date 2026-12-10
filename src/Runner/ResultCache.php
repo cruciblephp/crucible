@@ -12,17 +12,15 @@ namespace LucianoPereira\Crucible\Runner;
 
 use LucianoPereira\Crucible\Event\Outcome;
 use LucianoPereira\Crucible\Filesystem\AtomicFile;
+use LucianoPereira\Crucible\Filesystem\VersionedJson;
 
 use function array_map;
 use function array_slice;
 use function array_unshift;
-use function file_get_contents;
 use function is_array;
-use function is_file;
 use function is_float;
 use function is_int;
 use function is_string;
-use function json_decode;
 use function json_encode;
 
 use const JSON_PRETTY_PRINT;
@@ -60,21 +58,10 @@ final class ResultCache
 
     public static function load(string $file): self
     {
-        $cache = new self();
+        $cache   = new self();
+        $decoded = VersionedJson::read($file, self::VERSION);
 
-        if (!is_file($file)) {
-            return $cache;
-        }
-
-        $contents = file_get_contents($file);
-
-        if ($contents === false) {
-            return $cache;
-        }
-
-        $decoded = json_decode($contents, true);
-
-        if (!is_array($decoded) || ($decoded['version'] ?? null) !== self::VERSION || !is_array($decoded['tests'] ?? null)) {
+        if ($decoded === null || !is_array($decoded['tests'] ?? null)) {
             return $cache;
         }
 

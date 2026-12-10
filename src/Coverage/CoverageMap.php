@@ -11,15 +11,13 @@ declare(strict_types=1);
 namespace LucianoPereira\Crucible\Coverage;
 
 use LucianoPereira\Crucible\Filesystem\AtomicFile;
+use LucianoPereira\Crucible\Filesystem\VersionedJson;
 use LucianoPereira\Crucible\Test\TestId;
 
 use function array_keys;
-use function file_get_contents;
 use function in_array;
 use function is_array;
-use function is_file;
 use function is_string;
-use function json_decode;
 use function json_encode;
 use function ksort;
 use function str_starts_with;
@@ -89,19 +87,9 @@ final readonly class CoverageMap
      */
     public static function read(string $file): array
     {
-        if (!is_file($file)) {
-            return ['edges' => [], 'hashes' => []];
-        }
+        $decoded = VersionedJson::read($file, self::VERSION);
 
-        $contents = file_get_contents($file);
-
-        if ($contents === false) {
-            return ['edges' => [], 'hashes' => []];
-        }
-
-        $decoded = json_decode($contents, true);
-
-        if (!is_array($decoded) || ($decoded['version'] ?? null) !== self::VERSION) {
+        if ($decoded === null) {
             return ['edges' => [], 'hashes' => []];
         }
 
