@@ -56,6 +56,9 @@ final readonly class CloverWriter
         $packages = [];
         $totals   = $this->zero();
 
+        /** @var array<string, array<string, int>> $packageTotals */
+        $packageTotals = [];
+
         foreach ($lines as $file => $values) {
             if ($file === '') {
                 continue;
@@ -66,47 +69,55 @@ final readonly class CloverWriter
             $analysis = SourceAnalysis::of($file);
             $package  = '';
             $classes  = '';
-            $rows     = '';
             $file_    = $this->zero();
 
             $file_['loc']     = $analysis->lines['total'];
             $file_['ncloc']   = $analysis->lines['total'] - $analysis->lines['comments'];
             $file_['classes'] = 0;
 
-            // Method lines first in document order is not required; what
-            // is required is that every method has one, since a Clover
-            // reader counts methods by reading them.
-            $methodRows = [];
+            // One row per line, in line order, as the incumbent writes
+            // them: a reader taking a method's row as the start of its
+            // statements reads the rows after it. Where a method's
+            // declaration and a statement share a line, the method's
+            // row is the one written.
+            /** @var array<int, string> $rows */
+            $rows = [];
+
+            // The lines of a signature before its body: a promoted
+            // parameter is executable to Xdebug and no statement to the
+            // incumbent.
+            /** @var array<int, true> $signatureLines */
+            $signatureLines = [];
 
             foreach ($analysis->classes as $qualified => $class) {
                 $package = $package === '' ? $class->namespace : $package;
                 $unit    = $this->zero();
 
                 foreach ($class->methods as $method) {
-                    $own = $this->counts($values, $method->startLine, $method->endLine);
+                    $own = $method->counts($values);
+
+                    for ($line = $method->startLine; $line < $method->firstBodyLine(); $line++) {
+                        $signatureLines[$line] = true;
+                    }
 
                     $unit['complexity'] += $method->complexity;
                     $unit['methods']++;
 
-                    // Covered means the body ran, not that the
-                    // signature line did — a declaration is not an
-                    // executable line, so keying on it reports every
-                    // method uncovered while the shapes still match.
-                    $covered = $own['executed'] > 0;
-
-                    if ($covered) {
+                    // A method counts as covered when all of it ran;
+                    // its row's count says whether any of it did.
+                    if ($method->fullyCovered($values)) {
                         $unit['coveredmethods']++;
                     }
 
                     $unit['statements'] += $own['executable'];
                     $unit['coveredstatements'] += $own['executed'];
 
-                    $methodRows[$method->startLine] = $this->openClover
+                    $rows[$method->startLine] = $this->openClover
                         ? sprintf(
                             "        <line num=\"%d\" type=\"method\" complexity=\"%d\" count=\"%d\" signature=\"%s\" visibility=\"%s\"/>\n",
                             $method->startLine,
                             $method->complexity,
-                            $covered ? 1 : 0,
+                            $own['executed'] > 0 ? 1 : 0,
                             $this->escape($method->signature()),
                             $this->escape($method->visibility),
                         )
@@ -116,8 +127,8 @@ final readonly class CloverWriter
                             $this->escape($method->name),
                             $this->escape($method->visibility),
                             $method->complexity,
-                            $this->number($method->crap($values)),
-                            $covered ? 1 : 0,
+                            ReportNumber::format($method->crap($values)),
+                            $own['executed'] > 0 ? 1 : 0,
                         );
                 }
 
@@ -144,7 +155,7 @@ final readonly class CloverWriter
             }
 
             foreach ($values as $line => $value) {
-                if ($value === -2 || isset($methodRows[$line])) {
+                if ($value === -2 || isset($signatureLines[$line])) {
                     continue;
                 }
 
@@ -156,10 +167,10 @@ final readonly class CloverWriter
                     $file_['coveredstatements']++;
                 }
 
-                $rows .= sprintf("        <line num=\"%d\" type=\"stmt\" count=\"%d\"/>\n", $line, $count);
+                $rows[$line] ??= sprintf("        <line num=\"%d\" type=\"stmt\" count=\"%d\"/>\n", $line, $count);
             }
 
-            ksort($methodRows);
+            ksort($rows);
 
             // The conditionals metric is the branch analysis (D-062);
             // without it the counts stay honestly zero.
@@ -179,13 +190,15 @@ final readonly class CloverWriter
                 : $this->metrics($file_, ['loc', 'ncloc', 'classes', 'methods', 'coveredmethods', 'conditionals', 'coveredconditionals', 'statements', 'coveredstatements', 'elements', 'coveredelements']);
 
             $body = $this->openClover
-                ? sprintf("      <file %s>\n        %s\n%s%s%s      </file>\n", $attributes, $fileMetrics, $classes, implode('', $methodRows), $rows)
-                : sprintf("      <file %s>\n%s%s%s        %s\n      </file>\n", $attributes, $classes, implode('', $methodRows), $rows, $fileMetrics);
+                ? sprintf("      <file %s>\n        %s\n%s%s      </file>\n", $attributes, $fileMetrics, $classes, implode('', $rows))
+                : sprintf("      <file %s>\n%s%s        %s\n      </file>\n", $attributes, $classes, implode('', $rows), $fileMetrics);
 
             $packages[$package][] = $body;
+            $packageTotals[$package] ??= $this->zero();
 
             foreach ($file_ as $key => $value) {
                 $totals[$key] += $value;
+                $packageTotals[$package][$key] += $value;
             }
 
             $totals['files']++;
@@ -198,7 +211,7 @@ final readonly class CloverWriter
                 ? sprintf(
                     "    <package name=\"%s\">\n      %s\n%s    </package>\n",
                     $this->escape($name),
-                    $this->metrics($totals, ['complexity', 'elements', 'coveredelements', 'conditionals', 'coveredconditionals', 'statements', 'coveredstatements', 'methods', 'coveredmethods']),
+                    $this->metrics($packageTotals[$name], ['complexity', 'elements', 'coveredelements', 'conditionals', 'coveredconditionals', 'statements', 'coveredstatements', 'methods', 'coveredmethods']),
                     implode('', $bodies),
                 )
                 : sprintf("    <package name=\"%s\">\n%s    </package>\n", $this->escape($name), implode('', $bodies));
@@ -250,36 +263,6 @@ final readonly class CloverWriter
         }
 
         return '<metrics' . $attributes . '/>';
-    }
-
-    /**
-     * @param array<int, int> $values
-     *
-     * @return array{executable: int, executed: int}
-     */
-    private function counts(array $values, int $from, int $to): array
-    {
-        $executable = 0;
-        $executed   = 0;
-
-        for ($line = $from; $line <= $to; $line++) {
-            if (!isset($values[$line]) || $values[$line] === -2) {
-                continue;
-            }
-
-            $executable++;
-
-            if ($values[$line] > 0) {
-                $executed++;
-            }
-        }
-
-        return ['executable' => $executable, 'executed' => $executed];
-    }
-
-    private function number(float $value): string
-    {
-        return sprintf('%.2F', $value);
     }
 
     private function escape(string $value): string

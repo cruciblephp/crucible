@@ -186,7 +186,7 @@ final readonly class XmlReport
 
             foreach ($class->methods as $method) {
                 $start = $start === 0 ? $method->startLine : $start;
-                $own   = $this->counts($values, $method->startLine, $method->endLine);
+                $own   = $method->counts($values);
                 $executable += $own['executable'];
                 $executed += $own['executed'];
                 $complexity += $method->complexity;
@@ -197,10 +197,10 @@ final readonly class XmlReport
                     $this->escape($method->signature()),
                     $method->startLine,
                     $method->endLine,
-                    $this->number($method->crap($values)),
+                    ReportNumber::format($method->crap($values)),
                     $own['executable'],
                     $own['executed'],
-                    $this->number($method->coverage($values)),
+                    ReportNumber::format($method->coverage($values)),
                 );
             }
 
@@ -326,31 +326,6 @@ final readonly class XmlReport
             $this->number(0.0),
             $traits,
         );
-    }
-
-    /**
-     * @param array<int, int> $values
-     *
-     * @return array{executable: int, executed: int}
-     */
-    private function counts(array $values, int $from, int $to): array
-    {
-        $executable = 0;
-        $executed   = 0;
-
-        for ($line = $from; $line <= $to; $line++) {
-            if (!isset($values[$line]) || $values[$line] === -2) {
-                continue;
-            }
-
-            $executable++;
-
-            if ($values[$line] > 0) {
-                $executed++;
-            }
-        }
-
-        return ['executable' => $executable, 'executed' => $executed];
     }
 
     /**

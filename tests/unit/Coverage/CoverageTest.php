@@ -340,17 +340,18 @@ final class CoverageTest extends TestCase
         file_put_contents($file, "<?php\nnamespace N;\nclass C {\n    function m(\$a) {\n        if (\$a) { return 1; }\n        return 2;\n    }\n}\n");
 
         // Line 5 ran, line 6 did not: half of a complexity-2 method.
-        $xml = (new Crap4jWriter())->write(new CoverageData([$file => [5 => 1, 6 => 0]]), '/p');
+        $xml = (new Crap4jWriter())->write(new CoverageData([$file => [5 => 1, 6 => 0]]));
 
         unlink($file);
 
         self::assertStringContainsString('<className>N\\C</className>', $xml);
         self::assertStringContainsString('<methodName>m</methodName>', $xml);
+        self::assertStringContainsString('<methodSignature>m($a)</methodSignature>', $xml);
         self::assertStringContainsString('<complexity>2</complexity>', $xml);
-        self::assertStringContainsString('<coverage>50.00</coverage>', $xml);
+        self::assertStringContainsString('<coverage>50</coverage>', $xml);
 
         // 2^2 * (1 - 0.5)^3 + 2 = 2.5
-        self::assertStringContainsString('<crap>2.50</crap>', $xml);
+        self::assertStringContainsString('<crap>2.5</crap>', $xml);
         self::assertStringContainsString('<methodCount>1</methodCount>', $xml);
     }
 
