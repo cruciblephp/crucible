@@ -19,6 +19,7 @@ require __DIR__ . '/../20-cli-surface/probe.php';
 require __DIR__ . '/../../drift.php';
 require __DIR__ . '/../../skips.php';
 require __DIR__ . '/../../compare.php';
+require_once __DIR__ . '/../../scratch.php';
 
 $root = \dirname(__DIR__, 3);
 
@@ -29,6 +30,7 @@ $fixture = $root . '/conformance/fixtures/01-outcomes';
 $scratch = \sys_get_temp_dir() . '/crucible-report-formats-' . \getmypid();
 
 \mkdir($scratch, 0o777, true);
+\register_shutdown_function(\remove_tree(...), $scratch);
 
 // One configuration, scoped to the fixture so the two reports describe
 // the same files.

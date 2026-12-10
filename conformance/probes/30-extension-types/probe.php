@@ -32,6 +32,7 @@ use LucianoPereira\Crucible\CLI\PhpstanNeon;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 
 require_once \dirname(__DIR__, 3) . '/vendor/autoload.php';
+require_once \dirname(__DIR__, 2) . '/scratch.php';
 
 /** @return non-empty-string */
 function probeRoot(): string
@@ -134,11 +135,15 @@ function analyseFixtures(string $stack): array
         'tmpDir' => $temp . '/cache',
     ]));
 
-    $report = Phpstan::analyse(
-        $binary,
-        ['--configuration=' . $temp . '/phpstan.neon', '--autoload-file=' . $autoload, '--memory-limit=1G'],
-        new WorkingDirectory($project),
-    );
+    try {
+        $report = Phpstan::analyse(
+            $binary,
+            ['--configuration=' . $temp . '/phpstan.neon', '--autoload-file=' . $autoload, '--memory-limit=1G'],
+            new WorkingDirectory($project),
+        );
+    } finally {
+        \remove_tree($temp);
+    }
 
     if (\is_string($report)) {
         throw new RuntimeException(\sprintf('The %s stack produced no report: %s', $stack, $report));

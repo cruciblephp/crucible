@@ -19,6 +19,7 @@ use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use LucianoPereira\Crucible\Framework\SkippedTestError;
 use LucianoPereira\Crucible\Framework\TestCase;
 use LucianoPereira\Crucible\Test\TestId;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 use RuntimeException;
 
 use function dirname;
@@ -30,7 +31,6 @@ use function is_string;
 use function str_starts_with;
 use function sys_get_temp_dir;
 use function uniqid;
-use function unlink;
 
 /**
  * The ambient runtime behind visit(): the three-state gate at the
@@ -116,11 +116,10 @@ final class BrowsingTest extends TestCase
             $this->assertTrue(file_exists($path));
             $this->assertStringContainsString('tests/Browser/Screenshots/it_saves_a_shot.png', $path);
             $this->assertTrue(str_starts_with((string) file_get_contents($path), "\x89PNG"));
-
-            unlink($path);
         } finally {
             Browsing::end();
             $this->restoreSuiteConfiguration();
+            TemporaryTree::remove($work);
         }
     }
 
@@ -151,6 +150,7 @@ final class BrowsingTest extends TestCase
         } finally {
             Browsing::end();
             $this->restoreSuiteConfiguration();
+            TemporaryTree::remove($work);
         }
     }
 

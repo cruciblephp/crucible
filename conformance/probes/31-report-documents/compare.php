@@ -17,6 +17,7 @@ require __DIR__ . '/probe.php';
 require __DIR__ . '/../20-cli-surface/probe.php';
 require __DIR__ . '/../../drift.php';
 require __DIR__ . '/../../skips.php';
+require_once __DIR__ . '/../../scratch.php';
 
 $root = \dirname(__DIR__, 3);
 
@@ -170,23 +171,7 @@ foreach (DOCUMENTS as $format => $option) {
 }
 
 // The run's own cache lands beside the documents, folders and all.
-$remove = static function (string $path) use (&$remove): void {
-    if (\is_dir($path) && !\is_link($path)) {
-        foreach (\scandir($path) ?: [] as $entry) {
-            if ($entry !== '.' && $entry !== '..') {
-                $remove($path . '/' . $entry);
-            }
-        }
-
-        \rmdir($path);
-
-        return;
-    }
-
-    \unlink($path);
-};
-
-$remove($scratch);
+\remove_tree($scratch);
 
 echo "\n";
 

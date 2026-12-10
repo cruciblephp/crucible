@@ -17,13 +17,12 @@ use LucianoPereira\Crucible\Configuration\XmlMigrator;
 use LucianoPereira\Crucible\Exceptions\ConfigurationException;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use LucianoPereira\Crucible\Framework\TestCase;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function file_put_contents;
-use function is_file;
 use function mkdir;
 use function sys_get_temp_dir;
 use function uniqid;
-use function unlink;
 
 #[CoversClass(XmlMigrator::class)]
 final class XmlMigratorTest extends TestCase
@@ -73,9 +72,7 @@ final class XmlMigratorTest extends TestCase
 
     protected function tearDown(): void
     {
-        if (is_file($this->directory . '/crucible.php')) {
-            unlink($this->directory . '/crucible.php');
-        }
+        TemporaryTree::remove($this->directory);
     }
 
     public function testMigratedConfigurationLoadsWithTheRightTypedValues(): void

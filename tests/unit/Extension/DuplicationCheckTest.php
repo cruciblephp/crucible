@@ -16,6 +16,7 @@ use LucianoPereira\Crucible\Extension\Artifact\Claim;
 use LucianoPereira\Crucible\Extension\Duplication\DuplicationCheck;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use LucianoPereira\Crucible\Framework\TestCase;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 use ReflectionClass;
 
 use function class_exists;
@@ -30,7 +31,6 @@ use function sprintf;
 use function strlen;
 use function substr;
 use function sys_get_temp_dir;
-use function unlink;
 
 /**
  * The duplication check against the real phpcpd-next (`phpcpd-main/`,
@@ -60,11 +60,7 @@ final class DuplicationCheckTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach (['Alpha.php', 'Beta.php', 'Only.php', 'Beta.crucible.md'] as $file) {
-            if (is_file($this->scratch . '/' . $file)) {
-                unlink($this->scratch . '/' . $file);
-            }
-        }
+        TemporaryTree::remove($this->scratch);
     }
 
     public function testItNamesItselfWithoutNeedingTheTool(): void

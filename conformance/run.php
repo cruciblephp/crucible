@@ -29,6 +29,7 @@ if (!\is_file($root . '/phpunit-main/vendor/autoload.php')) {
 }
 
 require __DIR__ . '/process.php';
+require_once __DIR__ . '/scratch.php';
 
 /**
  * Per-test outcomes from the oracle's JUnit report, keyed
@@ -291,8 +292,6 @@ foreach ($fixtures as $fixture) {
     }
 
     $name = \basename($fixture);
-    $tmp  = \sys_get_temp_dir() . '/crucible-conformance-' . \uniqid();
-    \mkdir($tmp, 0o777, true);
 
     // Optional per-fixture harness options: extra CLI args passed to
     // BOTH runners, and order-sensitive comparison for ordering probes.
@@ -322,6 +321,9 @@ foreach ($fixtures as $fixture) {
 
         continue;
     }
+
+    $tmp = \sys_get_temp_dir() . '/crucible-conformance-' . \uniqid();
+    \mkdir($tmp, 0o777, true);
 
     // Side A: the oracle.
     [$oracleExit, $oracleStdout, $oracleStderr] = \run_process(
@@ -384,6 +386,8 @@ foreach ($fixtures as $fixture) {
     // Full-fidelity aggregate channel (risky/incomplete included).
     $oracleCounts   = \oracle_summary($oracleOutput);
     $crucibleCounts = \crucible_summary($tmp . '/events.ndjson');
+
+    \remove_tree($tmp);
 
     foreach ($oracleCounts as $metric => $expected) {
         $actual = $crucibleCounts[$metric] ?? -1;

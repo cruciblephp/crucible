@@ -16,6 +16,7 @@ use LucianoPereira\Crucible\Exceptions\ConfigurationException;
 use LucianoPereira\Crucible\Extension\Duplication\AssertNoDuplication;
 use LucianoPereira\Crucible\Extension\Duplication\DuplicationConstraint;
 use LucianoPereira\Crucible\Framework\TestCase;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function class_exists;
 use function dirname;
@@ -26,7 +27,6 @@ use function is_file;
 use function mkdir;
 use function sprintf;
 use function sys_get_temp_dir;
-use function unlink;
 
 /**
  * The in-test half of the duplication surface, against the real
@@ -58,11 +58,7 @@ final class AssertNoDuplicationTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach (['Alpha.php', 'Beta.php', 'Only.php'] as $file) {
-            if (is_file($this->scratch . '/' . $file)) {
-                unlink($this->scratch . '/' . $file);
-            }
-        }
+        TemporaryTree::remove($this->scratch);
     }
 
     public function testCleanSourcePasses(): void

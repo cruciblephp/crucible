@@ -22,6 +22,7 @@ declare(strict_types=1);
  */
 
 require __DIR__ . '/process.php';
+require_once __DIR__ . '/scratch.php';
 
 $root = \dirname(__DIR__);
 
@@ -80,6 +81,7 @@ function canary_check(string $root, string $label, array $arguments, int $exitCo
 
     $actual = \canary_outcomes($tmp . '/events.ndjson');
     \ksort($expected);
+    \remove_tree($tmp);
 
     $problems = [];
 

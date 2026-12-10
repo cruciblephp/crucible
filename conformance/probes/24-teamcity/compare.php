@@ -18,6 +18,7 @@ require __DIR__ . '/../20-cli-surface/probe.php';
 require __DIR__ . '/../../drift.php';
 require __DIR__ . '/../../skips.php';
 require __DIR__ . '/../../compare.php';
+require_once __DIR__ . '/../../scratch.php';
 
 $root = \dirname(__DIR__, 3);
 
@@ -41,6 +42,8 @@ $ourOut    = $scratch . '/crucible.txt';
 
 $oracle   = \messages($oracleOut);
 $crucible = \messages($ourOut);
+
+\remove_tree($scratch);
 
 if ($oracle === [] || $crucible === []) {
     \fwrite(STDERR, "One of the logs was not produced — the probe proved nothing.\n");

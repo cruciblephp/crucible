@@ -26,6 +26,8 @@ parameters:
         - conformance/probes/30-extension-types/divergences.php
         # The child-process runner every conformance script shares.
         - conformance/process.php
+        # The scratch-directory removal every conformance script shares.
+        - conformance/scratch.php
         # The skips every comparison probe shares.
         - conformance/skips.php
         # The commands and two-way drift the comparison probes share.

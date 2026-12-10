@@ -17,6 +17,7 @@ use LucianoPereira\Crucible\CLI\PhpstanNeon;
 use LucianoPereira\Crucible\CLI\PhpstanReport;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use LucianoPereira\Crucible\Framework\SkippedTestError;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function array_map;
 use function dirname;
@@ -60,7 +61,8 @@ final class Analysis
             throw new SkippedTestError('phpstan is not installed (require-dev).');
         }
 
-        $directory = $directory !== '' ? $directory : sys_get_temp_dir() . '/crucible-phpstan-' . uniqid();
+        $owned     = $directory === '';
+        $directory = $owned ? sys_get_temp_dir() . '/crucible-phpstan-' . uniqid() : $directory;
 
         if (!is_dir($directory)) {
             mkdir($directory, 0o777, true);
@@ -73,11 +75,18 @@ final class Analysis
             'tmpDir' => $directory . '/cache',
         ], $rules));
 
-        $report = Phpstan::analyse(
-            $root . '/vendor/bin/phpstan',
-            ['--configuration=' . $directory . '/phpstan.neon', '--autoload-file=' . $root . '/vendor/autoload.php', '--memory-limit=1G'],
-            new WorkingDirectory($project !== '' ? $project : $root),
-        );
+        // A caller's directory outlives the run so the next one reads its cache; ours does not.
+        try {
+            $report = Phpstan::analyse(
+                $root . '/vendor/bin/phpstan',
+                ['--configuration=' . $directory . '/phpstan.neon', '--autoload-file=' . $root . '/vendor/autoload.php', '--memory-limit=1G'],
+                new WorkingDirectory($project !== '' ? $project : $root),
+            );
+        } finally {
+            if ($owned) {
+                TemporaryTree::remove($directory);
+            }
+        }
 
         Assert::assertInstanceOf(PhpstanReport::class, $report, is_string($report) ? $report : '');
         Assert::assertSame([], $report->general, 'PHPStan reported errors in no file: ' . implode(' | ', $report->general));

@@ -14,6 +14,7 @@ use LucianoPereira\Crucible\Attributes\CoversClass;
 use LucianoPereira\Crucible\Attributes\Group;
 use LucianoPereira\Crucible\Framework\TestCase;
 use LucianoPereira\Crucible\Tests\PHPStan\Analysis;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 use LucianoPereira\Crucible\Types\TypeExpression;
 use LucianoPereira\Crucible\Types\TypeParser;
 
@@ -94,8 +95,6 @@ final class TypeExpressionAgreementTest extends TestCase
             );
         }
 
-        file_put_contents($directory . '/corpus.php', implode("\n", $lines) . "\n");
-
         // The same source, as values for the run-time reading: required,
         // not eval()'d, so the values PHPStan reads and the ones checked
         // here come from one text (D-107's transport).
@@ -105,18 +104,23 @@ final class TypeExpressionAgreementTest extends TestCase
             $values[] = sprintf('    %d => %s,', $index, $value);
         }
 
-        file_put_contents($directory . '/values.php', implode("\n", [...$values, '];', '']));
-
-        /** @var array<int, mixed> $corpus */
-        $corpus = require $directory . '/values.php';
-
         /** @var array<int, string> $dumped line => dumped type */
         $dumped = [];
 
-        foreach (Analysis::run([$directory . '/corpus.php'], [Analysis::root() . '/phpstan/extension.neon'])->messages as $message) {
-            if ($message->identifier === 'phpstan.dumpType') {
-                $dumped[$message->line] = $message->message;
+        try {
+            file_put_contents($directory . '/corpus.php', implode("\n", $lines) . "\n");
+            file_put_contents($directory . '/values.php', implode("\n", [...$values, '];', '']));
+
+            /** @var array<int, mixed> $corpus */
+            $corpus = require $directory . '/values.php';
+
+            foreach (Analysis::run([$directory . '/corpus.php'], [Analysis::root() . '/phpstan/extension.neon'])->messages as $message) {
+                if ($message->identifier === 'phpstan.dumpType') {
+                    $dumped[$message->line] = $message->message;
+                }
             }
+        } finally {
+            TemporaryTree::remove($directory);
         }
 
         $disagreements = [];

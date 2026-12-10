@@ -20,6 +20,7 @@ use LucianoPereira\Crucible\Metadata\MetadataCollection;
 use LucianoPereira\Crucible\Test\TestDefinition;
 use LucianoPereira\Crucible\Test\TestGroup;
 use LucianoPereira\Crucible\Test\TestId;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function dirname;
 use function file_get_contents;
@@ -56,9 +57,7 @@ final class DependencyIndexTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach (['index/.gitkeep', 'Subject.php', 'Config.php', 'fingerprint-one.deps.json', 'fingerprint-two.deps.json', 'fixed.deps.json', 'moved.deps.json', 'portable.deps.json', 'inside.deps.json', 'kept.deps.json', 'native.deps.json'] as $file) {
-            @unlink($this->scratch . '/' . $file);
-        }
+        TemporaryTree::remove($this->scratch);
     }
 
     /**

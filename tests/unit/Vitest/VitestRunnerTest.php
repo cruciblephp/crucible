@@ -20,6 +20,7 @@ use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use LucianoPereira\Crucible\Framework\TestCase;
 use LucianoPereira\Crucible\Runner\NameFilter;
 use LucianoPereira\Crucible\Runner\OutcomeLog;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 use LucianoPereira\Crucible\Vitest\VitestRunner;
 use LucianoPereira\Crucible\Vitest\VitestSuite;
 
@@ -82,6 +83,11 @@ final class VitestRunnerTest extends TestCase
             . 'file_put_contents(__DIR__ . "/argv.json", json_encode(array_slice($argv, 1)));' . "\n"
             . 'foreach ($argv as $arg) { if (str_starts_with($arg, "--outputFile=")) { file_put_contents(substr($arg, 13), ' . var_export(json_encode($report), true) . '); } }' . "\n");
         chmod($this->directory . '/vitest', 0o755);
+    }
+
+    protected function tearDown(): void
+    {
+        TemporaryTree::remove($this->directory);
     }
 
     /**

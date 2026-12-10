@@ -14,15 +14,14 @@ use LucianoPereira\Crucible\Attributes\CoversClass;
 use LucianoPereira\Crucible\Event\Outcome;
 use LucianoPereira\Crucible\Framework\TestCase;
 use LucianoPereira\Crucible\Runner\ResultCache;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function dirname;
 use function file_put_contents;
-use function is_file;
 use function json_encode;
 use function mkdir;
 use function sys_get_temp_dir;
 use function uniqid;
-use function unlink;
 
 #[CoversClass(ResultCache::class)]
 final class ResultCacheTest extends TestCase
@@ -36,9 +35,7 @@ final class ResultCacheTest extends TestCase
 
     protected function tearDown(): void
     {
-        if (is_file($this->file)) {
-            unlink($this->file);
-        }
+        TemporaryTree::remove(dirname($this->file));
     }
 
     public function testRoundTripPreservesOutcomeHistoryAndDuration(): void

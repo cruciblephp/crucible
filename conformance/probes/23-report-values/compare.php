@@ -18,6 +18,7 @@ require __DIR__ . '/../20-cli-surface/probe.php';
 require __DIR__ . '/../../drift.php';
 require __DIR__ . '/../../skips.php';
 require __DIR__ . '/../../compare.php';
+require_once __DIR__ . '/../../scratch.php';
 
 $root = \dirname(__DIR__, 3);
 
@@ -72,6 +73,7 @@ $fixture = $root . '/conformance/fixtures/01-outcomes';
 $scratch = \sys_get_temp_dir() . '/crucible-report-values-' . \getmypid();
 
 \mkdir($scratch, 0o777, true);
+\register_shutdown_function(\remove_tree(...), $scratch);
 
 \file_put_contents($scratch . '/crucible.php', \sprintf(
     "<?php\ndeclare(strict_types=1);\nuse LucianoPereira\\Crucible\\Configuration\\Crucible;\nreturn Crucible::configure()\n    ->bootstrap('%s')\n    ->source(include: ['%s'])\n    ->testSuite('probe', '%s');\n",
