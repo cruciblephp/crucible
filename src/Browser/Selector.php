@@ -28,8 +28,10 @@ final readonly class Selector
     /**
      * Bare words that are HTML element names select the element, not
      * its text — `click('Login')` means text, `assertCount('li', 3)`
-     * means list items.
+     * means list items. A table of names: phpcpd masks its strings and
+     * reads it as a copy of other string tables, so it is marked.
      */
+    // phpcpd-ignore-start
     private const array HTML_TAGS = [
         'a', 'abbr', 'address', 'area', 'article', 'aside', 'audio', 'b', 'blockquote', 'body', 'br',
         'button', 'canvas', 'caption', 'code', 'col', 'colgroup', 'datalist', 'dd', 'details', 'dialog',
@@ -39,6 +41,7 @@ final readonly class Selector
         'q', 'section', 'select', 'small', 'span', 'strong', 'summary', 'sup', 'table', 'tbody', 'td',
         'template', 'textarea', 'tfoot', 'th', 'thead', 'time', 'tr', 'u', 'ul', 'video',
     ];
+    // phpcpd-ignore-end
 
     /**
      * A click/hover/read target: `@x` → data-test, CSS (including bare

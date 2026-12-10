@@ -20,6 +20,7 @@ use function array_map;
 use function class_exists;
 use function extension_loaded;
 use function get_debug_type;
+use function implode;
 use function in_array;
 use function is_bool;
 use function is_float;
@@ -128,6 +129,27 @@ abstract class AbstractRegistry
     public function has(string $key): bool
     {
         return isset($this->configured[$key]);
+    }
+
+    /** The sentence that says why a described plugin cannot be used. */
+    public function unavailable(PluginDescriptor $descriptor): string
+    {
+        return sprintf('%s "%s" is not available: %s.', $this->noun(), $descriptor->key, implode(', ', $descriptor->missingRequirements));
+    }
+
+    /**
+     * The plugin's descriptor, for a caller about to construct it: one
+     * that is not available is refused here, before the suite runs.
+     */
+    protected function available(string $key): PluginDescriptor
+    {
+        $descriptor = $this->describe($key);
+
+        if (!$descriptor->available) {
+            throw new ConfigurationException($this->unavailable($descriptor));
+        }
+
+        return $descriptor;
     }
 
     /**

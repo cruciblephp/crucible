@@ -33,6 +33,10 @@ use const PATH_SEPARATOR;
  */
 final readonly class CliOptions
 {
+    // The option registry: tables of distinct spellings. phpcpd masks
+    // their strings and reads them as copies of other string tables, so
+    // they are marked, not folded.
+    // phpcpd-ignore-start
     private const array FLAGS = [
         '--version', '--help', '-h', '--init', '--worker',
         '--stop-on-defect', '--stop-on-error', '--stop-on-failure',
@@ -155,6 +159,7 @@ final readonly class CliOptions
     ];
 
     private const array COMMANDS = ['migrate-config', 'migrate-names', 'flakes', 'phpstan-init', 'doctor', 'lint-inline', 'mutation-index', 'mutate', 'compat-check', 'extensions', 'manual', 'completion'];
+    // phpcpd-ignore-end
 
     /**
      * @param ?non-empty-string       $configuration

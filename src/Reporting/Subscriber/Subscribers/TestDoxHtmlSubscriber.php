@@ -10,20 +10,13 @@ declare(strict_types=1);
 
 namespace LucianoPereira\Crucible\Reporting\Subscriber\Subscribers;
 
-use LucianoPereira\Crucible\Event\Envelope;
 use LucianoPereira\Crucible\Event\RunFinished;
-use LucianoPereira\Crucible\Event\TestFinished;
-use LucianoPereira\Crucible\Reporting\Subscriber\{FileBackedSubscriber, Subscriber};
+use LucianoPereira\Crucible\Reporting\Subscriber\Subscriber;
 use LucianoPereira\Crucible\Reporting\TestDoxDocument;
+use Override;
 
-use function fwrite;
-
-/**
- * The spec's --testdox-html target, on the subscriber path every
- * other file-backed writer takes. The listing itself is
- * {@see TestDoxDocument}'s, shared with the other two spellings so no
- * file target can disagree with another about what ran.
- */
+/** The spec's --testdox-html target. */
+// @phpcpd-ignore-clone a subscriber is declared as a third party's would be: its attribute, its spelling, its rendering
 #[Subscriber(
     key: 'testdox-html',
     description: 'Write the documentation view as a standalone HTML page.',
@@ -32,29 +25,16 @@ use function fwrite;
         ['name' => 'output', 'type' => 'string', 'required' => true, 'description' => 'Output file path'],
     ],
 )]
-final class TestDoxHtmlSubscriber extends FileBackedSubscriber
+final class TestDoxHtmlSubscriber extends TestDoxSubscriber
 {
-    private readonly TestDoxDocument $document;
-
     public function __construct(string $output)
     {
-        parent::__construct($output, 'the testdox html subscriber');
-
-        $this->document = new TestDoxDocument();
+        parent::__construct($output, 'html');
     }
 
-    protected function write(Envelope $envelope): void
+    #[Override]
+    protected function rendered(TestDoxDocument $document, RunFinished $run): string
     {
-        $event = $envelope->event;
-
-        if ($event instanceof TestFinished) {
-            $this->document->record($event);
-
-            return;
-        }
-
-        if ($event instanceof RunFinished) {
-            fwrite($this->stream, $this->document->html($event));
-        }
+        return $document->html($run);
     }
 }

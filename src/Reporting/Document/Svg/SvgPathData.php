@@ -153,11 +153,7 @@ final class SvgPathData
                     self::requireArgument($tokens, $pos, $count, $command);
 
                     while ($pos < $count && !self::isCommandLetter($tokens[$pos])) {
-                        // S states no first control point: it is the last
-                        // one reflected through the current point.
-                        [$x1, $y1, $pos] = $upper === 'C'
-                            ? self::readPoint($tokens, $pos, $isRelative, $currentX, $currentY)
-                            : [...self::reflect($prevCubicControl, $currentX, $currentY), $pos];
+                        [$x1, $y1, $pos] = self::controlPoint($upper === 'C', $prevCubicControl, $tokens, $pos, $isRelative, $currentX, $currentY);
                         [$x2, $y2, $pos] = self::readPoint($tokens, $pos, $isRelative, $currentX, $currentY);
                         [$x, $y, $pos]   = self::readPoint($tokens, $pos, $isRelative, $currentX, $currentY);
 
@@ -174,12 +170,8 @@ final class SvgPathData
                     self::requireArgument($tokens, $pos, $count, $command);
 
                     while ($pos < $count && !self::isCommandLetter($tokens[$pos])) {
-                        // T states no control point: it is the last one
-                        // reflected through the current point.
-                        [$qx, $qy, $pos] = $upper === 'Q'
-                            ? self::readPoint($tokens, $pos, $isRelative, $currentX, $currentY)
-                            : [...self::reflect($prevQuadControl, $currentX, $currentY), $pos];
-                        [$x, $y, $pos] = self::readPoint($tokens, $pos, $isRelative, $currentX, $currentY);
+                        [$qx, $qy, $pos] = self::controlPoint($upper === 'Q', $prevQuadControl, $tokens, $pos, $isRelative, $currentX, $currentY);
+                        [$x, $y, $pos]   = self::readPoint($tokens, $pos, $isRelative, $currentX, $currentY);
 
                         $segments[]      = self::quadToCubic($currentX, $currentY, $qx, $qy, $x, $y);
                         $prevQuadControl = [$qx, $qy];
@@ -396,18 +388,24 @@ final class SvgPathData
     }
 
     /**
-     * The control point an S or T implies: the previous curve's last
-     * control point reflected through the current point, or the current
-     * point itself when the previous command was no matching curve.
+     * A curve's first control point. C and Q state it; S and T imply it:
+     * the previous curve's last control point reflected through the
+     * current point, or the current point itself when the previous
+     * command was no matching curve. An implied point reads no token.
      *
-     * @param array{float, float}|null $control
-     * @return array{float, float}
+     * @param array{float, float}|null $previous
+     * @param list<string>             $tokens
+     * @return array{float, float, int}
      */
-    private static function reflect(?array $control, float $currentX, float $currentY): array
+    private static function controlPoint(bool $stated, ?array $previous, array $tokens, int $pos, bool $isRelative, float $currentX, float $currentY): array
     {
-        return $control === null
-            ? [$currentX, $currentY]
-            : [2 * $currentX - $control[0], 2 * $currentY - $control[1]];
+        if ($stated) {
+            return self::readPoint($tokens, $pos, $isRelative, $currentX, $currentY);
+        }
+
+        return $previous === null
+            ? [$currentX, $currentY, $pos]
+            : [2 * $currentX - $previous[0], 2 * $currentY - $previous[1], $pos];
     }
 
     /**

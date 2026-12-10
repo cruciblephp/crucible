@@ -43,6 +43,7 @@ use LucianoPereira\Crucible\Assert\Constraint\LogicalOr;
 use LucianoPereira\Crucible\Assert\Constraint\MatchesRegularExpression;
 use LucianoPereira\Crucible\Assert\Constraint\MatchesShape;
 use LucianoPereira\Crucible\Assert\Constraint\ObjectHasProperty;
+use LucianoPereira\Crucible\Assert\Constraint\PathConstraint;
 use LucianoPereira\Crucible\Assert\Constraint\StringEndsWith;
 use LucianoPereira\Crucible\Assert\Constraint\StringStartsWith;
 use LucianoPereira\Crucible\Assert\Constraint\TraversableContains;
@@ -1075,21 +1076,13 @@ final class Expectation
 
     public function toBeFinal(): self
     {
-        return $this->arch(
-            // !enum_exists first, exactly as toBeReadonly does below.
-            // ✓ pest 5.1.1: `! enum_exists($object->name) && … isFinal()`.
-            // A PHP enum reflects as final, so without the exclusion the
-            // two engines answer differently about every enum in the
-            // source — the incumbent calls this "not a final class"
-            // rather than "final by construction", the same distinction
-            // it already draws for readonly.
-            static fn(string $class): bool => !enum_exists($class) && class_exists($class) && (new ReflectionClass($class))->isFinal(),
-            'is a final class',
-            // ✓ The enum exclusion is on BOTH sides upstream: an enum fails
-            // `toBeFinal` and `not->toBeFinal` alike.
-            static fn(string $class): bool => !enum_exists($class) && !(new ReflectionClass($class))->isFinal(),
-            'is not a final class',
-        );
+        // ✓ pest 5.1.1: `! enum_exists($object->name) && … isFinal()`.
+        // A PHP enum reflects as final, so without the exclusion the
+        // two engines answer differently about every enum in the
+        // source — the incumbent calls this "not a final class"
+        // rather than "final by construction", the same distinction
+        // it already draws for readonly.
+        return $this->archClassFlag(static fn(ReflectionClass $class): bool => $class->isFinal(), 'final');
     }
 
     public function toBeAbstract(): self
@@ -1115,11 +1108,24 @@ final class Expectation
         // (`!enum_exists(...) && ...->isReadOnly()`), so an enum is not
         // readonly here either — immutable by construction is not the
         // same claim.
+        return $this->archClassFlag(static fn(ReflectionClass $class): bool => $class->isReadOnly(), 'readonly');
+    }
+
+    /**
+     * A class flag as the incumbent asks it, enums excluded. ✓ The
+     * exclusion is on BOTH sides upstream: an enum fails the matcher and
+     * its `not->` alike.
+     *
+     * @param Closure(ReflectionClass<object>): bool $flag
+     * @param non-empty-string                       $adjective
+     */
+    private function archClassFlag(Closure $flag, string $adjective): self
+    {
         return $this->arch(
-            static fn(string $class): bool => !enum_exists($class) && class_exists($class) && (new ReflectionClass($class))->isReadOnly(),
-            'is a readonly class',
-            static fn(string $class): bool => !enum_exists($class) && !(new ReflectionClass($class))->isReadOnly(),
-            'is not a readonly class',
+            static fn(string $class): bool => !enum_exists($class) && class_exists($class) && $flag(new ReflectionClass($class)),
+            "is a {$adjective} class",
+            static fn(string $class): bool => !enum_exists($class) && !$flag(new ReflectionClass($class)),
+            "is not a {$adjective} class",
         );
     }
 
@@ -1439,6 +1445,10 @@ final class Expectation
         ), SubjectRule::ReadableAsString);
     }
 
+    // Pest's case matcher names, one public method each, each a single
+    // delegation: phpcpd reads them and the key-case family below as one
+    // copy, so both runs are marked rather than folded.
+    // phpcpd-ignore-start
     public function toBeCamelCase(): self
     {
         return $this->assert($this->caseConstraint('camelCase'), SubjectRule::ReadableAsString);
@@ -1458,6 +1468,7 @@ final class Expectation
     {
         return $this->assert($this->caseConstraint('StudlyCase'), SubjectRule::ReadableAsString);
     }
+    // phpcpd-ignore-end
 
     // ── Filesystem ───────────────────────────────────────────────
 
@@ -1468,20 +1479,12 @@ final class Expectation
 
     public function toBeReadableDirectory(): self
     {
-        return $this->assert(new Callback(
-            static fn(mixed $value): bool => (new DirectoryExists())->matches($value)
-                && is_string($value) && is_readable($value),
-            'is a readable directory',
-        ));
+        return $this->assertPath(new DirectoryExists(), is_readable(...), 'is a readable directory');
     }
 
     public function toBeWritableDirectory(): self
     {
-        return $this->assert(new Callback(
-            static fn(mixed $value): bool => (new DirectoryExists())->matches($value)
-                && is_string($value) && is_writable($value),
-            'is a writable directory',
-        ));
+        return $this->assertPath(new DirectoryExists(), is_writable(...), 'is a writable directory');
     }
 
     public function toBeFile(): self
@@ -1491,19 +1494,25 @@ final class Expectation
 
     public function toBeReadableFile(): self
     {
-        return $this->assert(new Callback(
-            static fn(mixed $value): bool => (new FileExists())->matches($value)
-                && is_string($value) && is_readable($value),
-            'is a readable file',
-        ));
+        return $this->assertPath(new FileExists(), is_readable(...), 'is a readable file');
     }
 
     public function toBeWritableFile(): self
     {
+        return $this->assertPath(new FileExists(), is_writable(...), 'is a writable file');
+    }
+
+    /**
+     * The subject is a path of the kind `$exists` names, and `$access`
+     * holds for it.
+     *
+     * @param Closure(string): bool $access
+     */
+    private function assertPath(PathConstraint $exists, Closure $access, string $description): self
+    {
         return $this->assert(new Callback(
-            static fn(mixed $value): bool => (new FileExists())->matches($value)
-                && is_string($value) && is_writable($value),
-            'is a writable file',
+            static fn(mixed $value): bool => $exists->matches($value) && is_string($value) && $access($value),
+            $description,
         ));
     }
 

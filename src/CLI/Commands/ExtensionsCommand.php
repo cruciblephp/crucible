@@ -277,7 +277,7 @@ final class ExtensionsCommand
         $d = $registry->describe($key);
 
         if (!$d->available) {
-            printf('Report format "%s" is not available: %s.' . PHP_EOL, $key, implode(', ', $d->missingRequirements));
+            print $registry->unavailable($d) . PHP_EOL;
 
             return 1;
         }
@@ -323,10 +323,11 @@ final class ExtensionsCommand
      */
     private function previewSubscriber(array $configuredSubscribers, string $key, ?string $out): int
     {
-        $d = (new SubscriberRegistry($configuredSubscribers))->describe($key);
+        $registry = new SubscriberRegistry($configuredSubscribers);
+        $d        = $registry->describe($key);
 
         if (!$d->available) {
-            printf('Subscriber "%s" is not available: %s.' . PHP_EOL, $key, implode(', ', $d->missingRequirements));
+            print $registry->unavailable($d) . PHP_EOL;
 
             return 1;
         }
@@ -369,7 +370,7 @@ final class ExtensionsCommand
         $d        = $registry->describe($key);
 
         if (!$d->available) {
-            printf('Progress view "%s" is not available: %s.' . PHP_EOL, $key, implode(', ', $d->missingRequirements));
+            print $registry->unavailable($d) . PHP_EOL;
 
             return 1;
         }

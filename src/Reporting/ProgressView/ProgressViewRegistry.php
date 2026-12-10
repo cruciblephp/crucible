@@ -10,11 +10,7 @@ declare(strict_types=1);
 
 namespace LucianoPereira\Crucible\Reporting\ProgressView;
 
-use LucianoPereira\Crucible\Exceptions\ConfigurationException;
 use LucianoPereira\Crucible\Reporting\Registry\AbstractRegistry;
-
-use function implode;
-use function sprintf;
 
 /**
  * Resolves progress-view keys (configured in `crucible.php` as
@@ -53,17 +49,8 @@ final class ProgressViewRegistry extends AbstractRegistry
      */
     public function resolve(string $key, mixed $stream): ProgressViewContract
     {
-        $descriptor = $this->describe($key);
-
-        if (!$descriptor->available) {
-            throw new ConfigurationException(sprintf(
-                'Progress view "%s" is not available: %s.',
-                $key,
-                implode(', ', $descriptor->missingRequirements),
-            ));
-        }
-
-        $params = $this->validatedParams($key, $descriptor, $this->configured[$key]['params']);
+        $descriptor = $this->available($key);
+        $params     = $this->validatedParams($key, $descriptor, $this->configured[$key]['params']);
 
         /** @var ProgressViewContract $instance */
         $instance = new $descriptor->class($stream, ...$params);

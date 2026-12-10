@@ -18,6 +18,7 @@ use LucianoPereira\Crucible\Reporting\ReportFormat\{ReportContext, ReportFormat,
  * SARIF 2.1.0, registered exactly the same way a third party's own
  * format would be. Delegates to {@see SarifRenderer}.
  */
+// @phpcpd-ignore-clone a format is declared as a third party's would be: its attribute, then one delegation
 #[ReportFormat(
     key: 'sarif',
     description: 'Render results as a SARIF 2.1.0 report.',

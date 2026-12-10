@@ -129,6 +129,10 @@ function usesMatchesSnapshots(string $class): bool
     return false;
 }
 
+// The plugin's function names, each declared once with its own
+// signature and each a dispatch: PHP declares a function only by name,
+// so phpcpd's copies here are marked rather than folded.
+// phpcpd-ignore-start
 if (!function_exists('Spatie\Snapshots\assertMatchesSnapshot')) {
     function assertMatchesSnapshot(mixed $actual, ?Driver $driver = null): void
     {
@@ -198,6 +202,7 @@ if (!function_exists('Spatie\Snapshots\assertMatchesImageSnapshot')) {
         dispatch('assertMatchesImageSnapshot', func_get_args());
     }
 }
+// phpcpd-ignore-end
 
 // expect()->extend() registrations mirror the real plugin's own
 // Functions.php exactly: top-level calls, run once (guarded by this

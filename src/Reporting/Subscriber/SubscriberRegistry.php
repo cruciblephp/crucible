@@ -10,11 +10,7 @@ declare(strict_types=1);
 
 namespace LucianoPereira\Crucible\Reporting\Subscriber;
 
-use LucianoPereira\Crucible\Exceptions\ConfigurationException;
 use LucianoPereira\Crucible\Reporting\Registry\AbstractRegistry;
-
-use function implode;
-use function sprintf;
 
 /**
  * Resolves subscriber keys (configured in `crucible.php` as
@@ -55,17 +51,8 @@ final class SubscriberRegistry extends AbstractRegistry
      */
     public function resolve(string $key): SubscriberContract
     {
-        $descriptor = $this->describe($key);
-
-        if (!$descriptor->available) {
-            throw new ConfigurationException(sprintf(
-                'Subscriber "%s" is not available: %s.',
-                $key,
-                implode(', ', $descriptor->missingRequirements),
-            ));
-        }
-
-        $params = $this->validatedParams($key, $descriptor, $this->configured[$key]['params']);
+        $descriptor = $this->available($key);
+        $params     = $this->validatedParams($key, $descriptor, $this->configured[$key]['params']);
 
         /** @var SubscriberContract $instance */
         $instance = new $descriptor->class(...$params);

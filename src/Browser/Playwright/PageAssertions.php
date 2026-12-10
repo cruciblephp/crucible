@@ -316,6 +316,12 @@ trait PageAssertions
         return $this;
     }
 
+    // The browser assertion names, one public method each, each a single
+    // assertion with its own message: phpcpd reads the run of them as
+    // copies, so the sections from here to the health checks are marked
+    // rather than folded.
+    // phpcpd-ignore-start
+
     // -- form state -------------------------------------------------------------
 
     public function assertValue(string $field, string $value): self
@@ -616,6 +622,8 @@ trait PageAssertions
 
         return $this;
     }
+
+    // phpcpd-ignore-end
 
     // -- health checks (B7; semantics oracle-pinned) ------------------------------
 

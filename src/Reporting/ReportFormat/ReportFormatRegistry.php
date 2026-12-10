@@ -10,11 +10,7 @@ declare(strict_types=1);
 
 namespace LucianoPereira\Crucible\Reporting\ReportFormat;
 
-use LucianoPereira\Crucible\Exceptions\ConfigurationException;
 use LucianoPereira\Crucible\Reporting\Registry\AbstractRegistry;
-
-use function implode;
-use function sprintf;
 
 /**
  * Resolves report-format keys (configured in `crucible.php` as
@@ -54,15 +50,7 @@ final class ReportFormatRegistry extends AbstractRegistry
      */
     public function instantiate(string $key): ReportFormatContract
     {
-        $descriptor = $this->describe($key);
-
-        if (!$descriptor->available) {
-            throw new ConfigurationException(sprintf(
-                'Report format "%s" is not available: %s.',
-                $key,
-                implode(', ', $descriptor->missingRequirements),
-            ));
-        }
+        $descriptor = $this->available($key);
 
         /** @var ReportFormatContract $instance */
         $instance = new $descriptor->class();
@@ -79,17 +67,8 @@ final class ReportFormatRegistry extends AbstractRegistry
      */
     public function resolve(string $key): array
     {
-        $descriptor = $this->describe($key);
-
-        if (!$descriptor->available) {
-            throw new ConfigurationException(sprintf(
-                'Report format "%s" is not available: %s.',
-                $key,
-                implode(', ', $descriptor->missingRequirements),
-            ));
-        }
-
-        $params = $this->validatedParams($key, $descriptor, $this->configured[$key]['params']);
+        $descriptor = $this->available($key);
+        $params     = $this->validatedParams($key, $descriptor, $this->configured[$key]['params']);
 
         /** @var ReportFormatContract $instance */
         $instance = new $descriptor->class();

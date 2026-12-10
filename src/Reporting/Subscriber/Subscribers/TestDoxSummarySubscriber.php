@@ -10,20 +10,12 @@ declare(strict_types=1);
 
 namespace LucianoPereira\Crucible\Reporting\Subscriber\Subscribers;
 
-use LucianoPereira\Crucible\Event\Envelope;
 use LucianoPereira\Crucible\Event\RunFinished;
-use LucianoPereira\Crucible\Event\TestFinished;
-use LucianoPereira\Crucible\Reporting\Subscriber\{FileBackedSubscriber, Subscriber};
+use LucianoPereira\Crucible\Reporting\Subscriber\Subscriber;
 use LucianoPereira\Crucible\Reporting\TestDoxDocument;
+use Override;
 
-use function fwrite;
-
-/**
- * The spec's --testdox-summary target, on the subscriber path every
- * other file-backed writer takes. The listing itself is
- * {@see TestDoxDocument}'s, shared with the other two spellings so no
- * file target can disagree with another about what ran.
- */
+/** The spec's --testdox-summary target. */
 #[Subscriber(
     key: 'testdox-summary',
     description: 'Write only the run tally, without the per-test listing.',
@@ -32,29 +24,16 @@ use function fwrite;
         ['name' => 'output', 'type' => 'string', 'required' => true, 'description' => 'Output file path'],
     ],
 )]
-final class TestDoxSummarySubscriber extends FileBackedSubscriber
+final class TestDoxSummarySubscriber extends TestDoxSubscriber
 {
-    private readonly TestDoxDocument $document;
-
     public function __construct(string $output)
     {
-        parent::__construct($output, 'the testdox summary subscriber');
-
-        $this->document = new TestDoxDocument();
+        parent::__construct($output, 'summary');
     }
 
-    protected function write(Envelope $envelope): void
+    #[Override]
+    protected function rendered(TestDoxDocument $document, RunFinished $run): string
     {
-        $event = $envelope->event;
-
-        if ($event instanceof TestFinished) {
-            $this->document->record($event);
-
-            return;
-        }
-
-        if ($event instanceof RunFinished) {
-            fwrite($this->stream, $this->document->summary($event));
-        }
+        return $document->summary($run);
     }
 }
