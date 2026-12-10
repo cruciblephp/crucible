@@ -19,7 +19,7 @@ use function sprintf;
 /**
  * What a matcher needs from its subject before it will answer at all.
  *
- * Three groups of the spec's matchers decline a subject rather than
+ * Four groups of the spec's matchers decline a subject rather than
  * reporting a verdict about it, and the distinction is invisible until
  * `->not`: a failure inverts into a pass and a refusal does not. Every
  * boundary here was measured by executing Pest 5.1.1, never read.
@@ -47,6 +47,17 @@ enum SubjectRule
     case IsIterable;
 
     /**
+     * `toContain`, which reads a string by substring and anything
+     * iterable by membership, so it admits both.
+     *
+     * Measured: everything else is declined in both forms, a Stringable
+     * included, and in the iterable wording even though a string is
+     * accepted. The check runs once per needle, so `expect(5)->toContain()`
+     * passes there and here.
+     */
+    case IsStringOrIterable;
+
+    /**
      * The cast family: `toBeAlpha`, `toBeAlphaNumeric`, `toBeDigits`,
      * `toBeLowercase`, `toBeUppercase`, `toBeSlug`, the four
      * `toBe*Case`, `toBeEmail`, `toBeUrl`.
@@ -72,9 +83,10 @@ enum SubjectRule
     public function accepts(mixed $subject): bool
     {
         return match ($this) {
-            self::IsString         => ValueType::String->check($subject),
-            self::IsIterable       => ValueType::Iterable->check($subject),
-            self::ReadableAsString => !is_object($subject) || $subject instanceof Stringable,
+            self::IsString           => ValueType::String->check($subject),
+            self::IsIterable         => ValueType::Iterable->check($subject),
+            self::IsStringOrIterable => ValueType::String->check($subject) || ValueType::Iterable->check($subject),
+            self::ReadableAsString   => !is_object($subject) || $subject instanceof Stringable,
         };
     }
 
@@ -84,7 +96,7 @@ enum SubjectRule
     public function refusal(): string
     {
         return match ($this) {
-            self::IsString, self::IsIterable => sprintf(
+            self::IsString, self::IsIterable, self::IsStringOrIterable => sprintf(
                 'This expectation may only be used on a value of type [%s].',
                 $this === self::IsString ? ValueType::String->value : ValueType::Iterable->value,
             ),

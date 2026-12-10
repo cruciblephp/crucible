@@ -8531,3 +8531,43 @@ The class comment said "5 lines and 70 tokens is what the tool considers a clone
 ✓ Measured on this working copy: adapter default 45 = `phpcpd` default 45; adapter at 70 = 117;
 adapter at 40 = the tool's 40. `DuplicationCheckTest` pins the constructor defaults to null and
 compares the adapter's `actual` to `Phpcpd::detect()`'s count at null, 70 and 40.
+
+### D-215: `toContain` chooses its reading per subject, and both contain matchers decline as the incumbent does
+
+D-110's parity claim covers the zero-argument matchers, and it says so: the argument-taking ones
+had no axis. `toContain` and `toContainEqual` were the first measured outside it, and both
+reported green where Pest 5.1.1 reports red — D-104's class, on a matcher D-104 never reached.
+
+| call | Pest 5.1.1 | before |
+|---|---|---|
+| `expect(5)->not->toContain(1)` | declines | passed |
+| `expect('a1')->not->toContain(1)` | fails: `1` is found as `'1'` | passed |
+| `expect('a1')->not->toContain(new stdClass())` | PHP `Error` | passed |
+| `expect(['abc'])->each->toContain('b')` | passes | failed |
+| `expect('a1')->not->toContainEqual('z')` | declines | passed |
+
+Three causes, one per row group:
+
+- **No refusal.** `toContain` admits a string or an iterable and declines everything else, a
+  Stringable included, in the iterable wording; it asks once per needle, so
+  `expect(5)->toContain()` passes there and here. `toContainEqual` declines any non-iterable, a
+  string included, before it looks at a needle. `SubjectRule::IsStringOrIterable` carries the
+  first; the second is `IsIterable` checked over the subjects ahead of the needle loop.
+- **The needle was required to be a string.** In a string the incumbent reads the needle through
+  a cast. `stringify()` is that cast already, so the needle goes through it: an int, a float,
+  `true` and `null` are found by their rendering, an array is looked for as `'Array'`. A needle
+  PHP cannot render is declined, as D-105 declines such a subject.
+- **The reading was chosen once from the container.** Under `->each` the item is the subject.
+  `ContainsNeedle` picks substring or membership per subject, and replaces `evaluate()` so each
+  reading fails in its own words.
+
+**Rejected: a needle axis in probe 28.** The grid sweeps one corpus through every matcher, and a
+needle is a second corpus; that is the standing argument-taking gap, not this entry's. The proof
+here is a side-by-side harness run on both engines — 11 subjects × 4 needle sets × 2 matchers, 88
+rows in both forms — and, inside Pest's own runner, the 7 needle kinds in a string, 8 `->each` and
+wording rows, and 6 of the grid's 10 failure rows (outside its runner Pest cannot render a failure;
+the other 4 are the same shape, an iterable without the needle). Before: 54 of the 88 rows
+disagreed. After: 0.
+
+✓ `tests/unit/Dialect/Contains.crucible.md`, 7 tests; with the source change reverted, 5 fail,
+each on its own row group.
