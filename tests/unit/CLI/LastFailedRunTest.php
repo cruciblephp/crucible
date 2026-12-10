@@ -11,10 +11,10 @@ declare(strict_types=1);
 namespace LucianoPereira\Crucible\Tests\CLI;
 
 use LucianoPereira\Crucible\Framework\TestCase;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function array_merge;
 use function array_values;
-use function chmod;
 use function dirname;
 use function explode;
 use function fclose;
@@ -32,8 +32,6 @@ use function mkdir;
 use function proc_close;
 use function proc_open;
 use function realpath;
-use function rmdir;
-use function scandir;
 use function stream_get_contents;
 use function sys_get_temp_dir;
 use function uniqid;
@@ -106,7 +104,7 @@ final class LastFailedRunTest extends TestCase
 
     protected function tearDown(): void
     {
-        $this->remove($this->project);
+        TemporaryTree::remove($this->project);
     }
 
     public function testItRunsOnlyTheTestsThatFailedInTheLastRecordedRun(): void
@@ -279,25 +277,5 @@ final class LastFailedRunTest extends TestCase
         }
 
         return $ids;
-    }
-
-    private function remove(string $path): void
-    {
-        if (!is_dir($path)) {
-            if (is_file($path)) {
-                chmod($path, 0o666);
-                unlink($path);
-            }
-
-            return;
-        }
-
-        foreach ((array) scandir($path) as $entry) {
-            if ($entry !== '.' && $entry !== '..' && is_string($entry)) {
-                $this->remove($path . '/' . $entry);
-            }
-        }
-
-        rmdir($path);
     }
 }

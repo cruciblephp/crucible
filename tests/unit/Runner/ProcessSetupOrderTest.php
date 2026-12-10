@@ -17,6 +17,7 @@ use LucianoPereira\Crucible\Configuration\Source;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use LucianoPereira\Crucible\Framework\TestCase;
 use LucianoPereira\Crucible\Runner\ProcessSetup;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function file_get_contents;
 use function file_put_contents;
@@ -25,20 +26,15 @@ use function getenv;
 use function ini_get;
 use function ini_set;
 use function is_array;
-use function is_dir;
-use function is_file;
 use function is_string;
 use function json_decode;
 use function mkdir;
 use function putenv;
 use function realpath;
-use function rmdir;
-use function scandir;
 use function set_include_path;
 use function strtr;
 use function sys_get_temp_dir;
 use function uniqid;
-use function unlink;
 
 /**
  * PHPUnit applies `<ini>`, `<const>` and `<env>` before the bootstrap, so
@@ -75,7 +71,7 @@ final class ProcessSetupOrderTest extends TestCase
         putenv($this->env);
         unset($_ENV[$this->env]);
 
-        $this->remove($this->project);
+        TemporaryTree::remove($this->project);
     }
 
     public function testABootstrapSeesTheIniEnvAndConstantsItWasConfiguredWith(): void
@@ -172,24 +168,5 @@ final class ProcessSetupOrderTest extends TestCase
         $decoded = json_decode((string) file_get_contents($this->project . '/observed.json'), true);
 
         return is_array($decoded) ? $decoded : [];
-    }
-
-    private function remove(string $path): void
-    {
-        if (!is_dir($path)) {
-            if (is_file($path)) {
-                unlink($path);
-            }
-
-            return;
-        }
-
-        foreach ((array) scandir($path) as $entry) {
-            if ($entry !== '.' && $entry !== '..' && is_string($entry)) {
-                $this->remove($path . '/' . $entry);
-            }
-        }
-
-        rmdir($path);
     }
 }

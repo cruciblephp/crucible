@@ -11,10 +11,7 @@ declare(strict_types=1);
 namespace LucianoPereira\Crucible\Tests\Runner;
 
 use Closure;
-use FilesystemIterator;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
-use SplFileInfo;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function bin2hex;
 use function dirname;
@@ -31,10 +28,8 @@ use function mkdir;
 use function proc_close;
 use function proc_open;
 use function random_bytes;
-use function rmdir;
 use function stream_get_contents;
 use function sys_get_temp_dir;
-use function unlink;
 
 /**
  * A throwaway project and a Crucible run in it, shared by the Markdown tests: one place to
@@ -77,7 +72,7 @@ trait MarkdownProject
         try {
             $test($root);
         } finally {
-            $this->remove($root);
+            TemporaryTree::remove($root);
         }
     }
 
@@ -129,28 +124,6 @@ trait MarkdownProject
         }
 
         return $outcomes;
-    }
-
-    protected function remove(string $root): void
-    {
-        if (!is_dir($root)) {
-            return;
-        }
-
-        $entries = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::CHILD_FIRST,
-        );
-
-        foreach ($entries as $entry) {
-            if (!$entry instanceof SplFileInfo) {
-                continue;
-            }
-
-            $entry->isDir() ? @rmdir($entry->getPathname()) : @unlink($entry->getPathname());
-        }
-
-        @rmdir($root);
     }
 
     protected function configuration(): string

@@ -14,27 +14,21 @@ use LucianoPereira\Crucible\Attributes\CoversClass;
 use LucianoPereira\Crucible\Compat\UndeclaredName;
 use LucianoPereira\Crucible\Framework\TestCase;
 use LucianoPereira\Crucible\Runner\ProcessSetup;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
-use function chmod;
 use function dirname;
 use function fclose;
 use function file_put_contents;
 use function getenv;
-use function is_dir;
-use function is_file;
 use function is_resource;
-use function is_string;
 use function mkdir;
 use function proc_close;
 use function proc_open;
 use function realpath;
-use function rmdir;
-use function scandir;
 use function str_replace;
 use function stream_get_contents;
 use function sys_get_temp_dir;
 use function uniqid;
-use function unlink;
 
 use const PHP_BINARY;
 
@@ -65,7 +59,7 @@ final class DeclaredNamesTest extends TestCase
 
     protected function tearDown(): void
     {
-        $this->remove($this->project);
+        TemporaryTree::remove($this->project);
     }
 
     public function testAnUndeclaredPhpUnitNameIsAConfigurationError(): void
@@ -319,25 +313,5 @@ final class DeclaredNamesTest extends TestCase
         fclose($pipes[2]);
 
         return [proc_close($process), $stdout, $stderr];
-    }
-
-    private function remove(string $path): void
-    {
-        if (!is_dir($path)) {
-            if (is_file($path)) {
-                chmod($path, 0o666);
-                unlink($path);
-            }
-
-            return;
-        }
-
-        foreach ((array) scandir($path) as $entry) {
-            if ($entry !== '.' && $entry !== '..' && is_string($entry)) {
-                $this->remove($path . '/' . $entry);
-            }
-        }
-
-        rmdir($path);
     }
 }

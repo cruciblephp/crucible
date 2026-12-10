@@ -15,10 +15,10 @@ use LucianoPereira\Crucible\Framework\TestCase;
 use LucianoPereira\Crucible\Runner\Process\WorkerManifest;
 use LucianoPereira\Crucible\Runner\Process\WorkerProcess;
 use LucianoPereira\Crucible\Runner\Process\WorkUnit;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function array_filter;
 use function array_values;
-use function chmod;
 use function dirname;
 use function explode;
 use function fclose;
@@ -26,7 +26,6 @@ use function file_get_contents;
 use function file_put_contents;
 use function getenv;
 use function is_array;
-use function is_dir;
 use function is_file;
 use function is_resource;
 use function is_string;
@@ -36,8 +35,6 @@ use function mkdir;
 use function proc_close;
 use function proc_open;
 use function realpath;
-use function rmdir;
-use function scandir;
 use function sort;
 use function stream_get_contents;
 use function sys_get_temp_dir;
@@ -81,7 +78,7 @@ final class WorkerEventTransportTest extends TestCase
             @unlink($script);
         }
 
-        $this->remove($this->project);
+        TemporaryTree::remove($this->project);
     }
 
     public function testBootstrapStdoutCannotCorruptTheFirstFrames(): void
@@ -383,26 +380,5 @@ final class WorkerEventTransportTest extends TestCase
         }
 
         return [$exit, $decoded];
-    }
-
-    /** Git leaves its objects read-only, which Windows will not unlink until told otherwise. */
-    private function remove(string $path): void
-    {
-        if (!is_dir($path)) {
-            if (is_file($path)) {
-                chmod($path, 0o666);
-                unlink($path);
-            }
-
-            return;
-        }
-
-        foreach ((array) scandir($path) as $entry) {
-            if ($entry !== '.' && $entry !== '..' && is_string($entry)) {
-                $this->remove($path . '/' . $entry);
-            }
-        }
-
-        rmdir($path);
     }
 }

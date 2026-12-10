@@ -22,6 +22,7 @@ use LucianoPereira\Crucible\Framework\TestCase;
 use LucianoPereira\Crucible\Snapshot\SnapshotPruner;
 use LucianoPereira\Crucible\Snapshot\SnapshotRepository;
 use LucianoPereira\Crucible\Test\TestId;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function array_keys;
 use function file_get_contents;
@@ -30,11 +31,8 @@ use function is_dir;
 use function is_file;
 use function mkdir;
 use function realpath;
-use function rmdir;
-use function scandir;
 use function sys_get_temp_dir;
 use function uniqid;
-use function unlink;
 
 #[CoversClass(SnapshotPruner::class)]
 final class SnapshotPrunerTest extends TestCase
@@ -54,7 +52,7 @@ final class SnapshotPrunerTest extends TestCase
 
     protected function tearDown(): void
     {
-        $this->removeTree($this->root);
+        TemporaryTree::remove($this->root);
     }
 
     public function testACompleteRunPrunesUnvisitedEntries(): void
@@ -172,26 +170,5 @@ final class SnapshotPrunerTest extends TestCase
         }
 
         $emitter->emit(new RunFinished(new RunSummary(passed: $passed), 0.1, $complete));
-    }
-
-    private function removeTree(string $directory): void
-    {
-        $entries = scandir($directory);
-
-        foreach ($entries === false ? [] : $entries as $entry) {
-            if ($entry === '.' || $entry === '..') {
-                continue;
-            }
-
-            $path = $directory . '/' . $entry;
-
-            if (is_dir($path)) {
-                $this->removeTree($path);
-            } else {
-                unlink($path);
-            }
-        }
-
-        rmdir($directory);
     }
 }

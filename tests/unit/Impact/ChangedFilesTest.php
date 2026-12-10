@@ -14,21 +14,17 @@ use LucianoPereira\Crucible\Attributes\CoversClass;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use LucianoPereira\Crucible\Framework\TestCase;
 use LucianoPereira\Crucible\Impact\ChangedFiles;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
-use function chmod;
 use function explode;
 use function fclose;
 use function file_put_contents;
-use function is_dir;
-use function is_file;
 use function is_resource;
 use function is_string;
 use function mkdir;
 use function proc_close;
 use function proc_open;
 use function realpath;
-use function rmdir;
-use function scandir;
 use function stream_get_contents;
 use function sys_get_temp_dir;
 use function trim;
@@ -68,7 +64,7 @@ final class ChangedFilesTest extends TestCase
 
     protected function tearDown(): void
     {
-        $this->remove($this->repository);
+        TemporaryTree::remove($this->repository);
     }
 
     /**
@@ -120,27 +116,6 @@ final class ChangedFilesTest extends TestCase
         }
 
         return $sha;
-    }
-
-    /** Git leaves its objects read-only, which Windows will not unlink until told otherwise. */
-    private function remove(string $path): void
-    {
-        if (!is_dir($path)) {
-            if (is_file($path)) {
-                chmod($path, 0o666);
-                unlink($path);
-            }
-
-            return;
-        }
-
-        foreach ((array) scandir($path) as $entry) {
-            if ($entry !== '.' && $entry !== '..' && is_string($entry)) {
-                $this->remove($path . '/' . $entry);
-            }
-        }
-
-        rmdir($path);
     }
 
     public function testModifiedUntrackedAndDeletedFilesAreReported(): void

@@ -20,20 +20,17 @@ use LucianoPereira\Crucible\Console\Runtime\Runtime;
 use LucianoPereira\Crucible\Console\Terminal\FakeTerminal;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use LucianoPereira\Crucible\Framework\TestCase;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function dirname;
 use function exec;
-use function file_exists;
 use function file_get_contents;
 use function file_put_contents;
 use function implode;
 use function is_dir;
 use function mkdir;
-use function rmdir;
-use function scandir;
 use function sys_get_temp_dir;
 use function uniqid;
-use function unlink;
 
 use const PHP_BINARY;
 
@@ -111,7 +108,7 @@ final class MigrateNamesCommandTest extends TestCase
 
     protected function tearDown(): void
     {
-        $this->remove($this->dir);
+        TemporaryTree::remove($this->dir);
     }
 
     public function testAloneItListsEveryRewriteAndWritesNothing(): void
@@ -256,24 +253,5 @@ final class MigrateNamesCommandTest extends TestCase
         }
 
         file_put_contents($path, $contents);
-    }
-
-    private function remove(string $path): void
-    {
-        if (!is_dir($path)) {
-            if (file_exists($path)) {
-                unlink($path);
-            }
-
-            return;
-        }
-
-        foreach ((array) scandir($path) as $entry) {
-            if ($entry !== '.' && $entry !== '..') {
-                $this->remove($path . '/' . $entry);
-            }
-        }
-
-        rmdir($path);
     }
 }

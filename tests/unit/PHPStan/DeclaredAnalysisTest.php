@@ -12,18 +12,13 @@ namespace LucianoPereira\Crucible\Tests\PHPStan;
 
 use LucianoPereira\Crucible\Attributes\Group;
 use LucianoPereira\Crucible\Framework\TestCase;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function file_put_contents;
-use function is_dir;
-use function is_file;
-use function is_string;
 use function json_encode;
 use function mkdir;
-use function rmdir;
-use function scandir;
 use function sys_get_temp_dir;
 use function uniqid;
-use function unlink;
 
 /**
  * D-206: the analysis-time aliases follow what crucible.php declares, read
@@ -59,7 +54,7 @@ final class DeclaredAnalysisTest extends TestCase
 
     protected function tearDown(): void
     {
-        $this->remove($this->project);
+        TemporaryTree::remove($this->project);
     }
 
     public function testUndeclaredThePhpUnitParentIsNotFound(): void
@@ -104,24 +99,5 @@ final class DeclaredAnalysisTest extends TestCase
             directory: $this->project . '/phpstan',
             project: $this->project,
         ));
-    }
-
-    private function remove(string $path): void
-    {
-        if (!is_dir($path)) {
-            if (is_file($path)) {
-                unlink($path);
-            }
-
-            return;
-        }
-
-        foreach ((array) scandir($path) as $entry) {
-            if ($entry !== '.' && $entry !== '..' && is_string($entry)) {
-                $this->remove($path . '/' . $entry);
-            }
-        }
-
-        rmdir($path);
     }
 }

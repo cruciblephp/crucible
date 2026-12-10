@@ -16,16 +16,13 @@ use LucianoPereira\Crucible\Attributes\CoversClass;
 use LucianoPereira\Crucible\Dialect\Pest\PestScopes;
 use LucianoPereira\Crucible\Exceptions\ConfigurationException;
 use LucianoPereira\Crucible\Framework\TestCase;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 use ReflectionProperty;
 
 use function file_put_contents;
-use function is_dir;
 use function mkdir;
-use function rmdir;
-use function scandir;
 use function sys_get_temp_dir;
 use function uniqid;
-use function unlink;
 
 #[CoversClass(PestScopes::class)]
 final class PestScopesTest extends TestCase
@@ -58,27 +55,10 @@ final class PestScopesTest extends TestCase
         }
 
         foreach ($this->rubbish as $dir) {
-            $this->remove($dir);
+            TemporaryTree::remove($dir);
         }
 
         $this->rubbish = [];
-    }
-
-    private function remove(string $dir): void
-    {
-        $entries = is_dir($dir) ? scandir($dir) : false;
-
-        foreach ($entries === false ? [] : $entries as $entry) {
-            if ($entry === '.' || $entry === '..') {
-                continue;
-            }
-
-            is_dir($dir . '/' . $entry) ? $this->remove($dir . '/' . $entry) : unlink($dir . '/' . $entry);
-        }
-
-        if (is_dir($dir)) {
-            rmdir($dir);
-        }
     }
 
     /**

@@ -14,20 +14,16 @@ use LucianoPereira\Crucible\Attributes\CoversClass;
 use LucianoPereira\Crucible\Attributes\RequiresOperatingSystem;
 use LucianoPereira\Crucible\Filesystem\AtomicFile;
 use LucianoPereira\Crucible\Framework\TestCase;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function chmod;
 use function file_get_contents;
 use function file_put_contents;
 use function fileperms;
-use function is_dir;
 use function is_file;
-use function is_string;
 use function mkdir;
-use function rmdir;
-use function scandir;
 use function sys_get_temp_dir;
 use function uniqid;
-use function unlink;
 
 #[CoversClass(AtomicFile::class)]
 final class AtomicFileTest extends TestCase
@@ -42,27 +38,7 @@ final class AtomicFileTest extends TestCase
 
     protected function tearDown(): void
     {
-        $this->remove($this->directory);
-    }
-
-    /** A test writes one level down (nested/), so the removal recurses. */
-    private function remove(string $path): void
-    {
-        if (!is_dir($path)) {
-            if (is_file($path)) {
-                unlink($path);
-            }
-
-            return;
-        }
-
-        foreach ((array) scandir($path) as $entry) {
-            if ($entry !== '.' && $entry !== '..' && is_string($entry)) {
-                $this->remove($path . '/' . $entry);
-            }
-        }
-
-        rmdir($path);
+        TemporaryTree::remove($this->directory);
     }
 
     public function testItCreatesTheDirectoryAndWritesTheFile(): void

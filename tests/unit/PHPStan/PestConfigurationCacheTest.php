@@ -15,12 +15,10 @@ use LucianoPereira\Crucible\Attributes\Group;
 use LucianoPereira\Crucible\Framework\TestCase;
 use LucianoPereira\Crucible\PHPStan\DialectClosureThisExtension;
 use LucianoPereira\Crucible\PHPStan\DialectThisResolver;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function file_put_contents;
-use function is_dir;
 use function mkdir;
-use function rmdir;
-use function scandir;
 use function sys_get_temp_dir;
 use function uniqid;
 use function unlink;
@@ -67,7 +65,7 @@ final class PestConfigurationCacheTest extends TestCase
 
     protected function tearDown(): void
     {
-        $this->remove($this->root);
+        TemporaryTree::remove($this->root);
     }
 
     public function testAPestPhpCreatedChangedOrDeletedReachesTheCachedAnalysis(): void
@@ -95,22 +93,5 @@ final class PestConfigurationCacheTest extends TestCase
         return Analysis::rendered(Analysis::run([$this->root . '/tests/Feature'], Analysis::extension(), parameters: [
             'bootstrapFiles' => [$this->root . '/tests/CacheCase.php'],
         ], directory: $this->root . '/phpstan'));
-    }
-
-    private function remove(string $path): void
-    {
-        $entries = is_dir($path) ? scandir($path) : false;
-
-        foreach ($entries === false ? [] : $entries as $entry) {
-            if ($entry === '.' || $entry === '..') {
-                continue;
-            }
-
-            is_dir($path . '/' . $entry) ? $this->remove($path . '/' . $entry) : unlink($path . '/' . $entry);
-        }
-
-        if (is_dir($path)) {
-            rmdir($path);
-        }
     }
 }

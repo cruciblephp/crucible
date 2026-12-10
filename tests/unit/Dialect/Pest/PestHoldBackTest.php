@@ -14,6 +14,7 @@ use LucianoPereira\Crucible\Attributes\CoversClass;
 use LucianoPereira\Crucible\Dialect\Pest\PestBuilder;
 use LucianoPereira\Crucible\Dialect\Pest\PestHoldBack;
 use LucianoPereira\Crucible\Framework\TestCase;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function array_map;
 use function dirname;
@@ -21,14 +22,10 @@ use function escapeshellarg;
 use function exec;
 use function file_put_contents;
 use function implode;
-use function is_dir;
 use function json_encode;
 use function mkdir;
-use function rmdir;
-use function scandir;
 use function sys_get_temp_dir;
 use function uniqid;
-use function unlink;
 use function var_export;
 
 use const PHP_BINARY;
@@ -49,7 +46,7 @@ final class PestHoldBackTest extends TestCase
     protected function tearDown(): void
     {
         if ($this->root !== '') {
-            $this->remove($this->root);
+            TemporaryTree::remove($this->root);
         }
     }
 
@@ -135,24 +132,5 @@ final class PestHoldBackTest extends TestCase
         exec(implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, $script])) . ' 2>&1', $output);
 
         return $output;
-    }
-
-    private function remove(string $path): void
-    {
-        if (!is_dir($path)) {
-            @unlink($path);
-
-            return;
-        }
-
-        $entries = scandir($path);
-
-        foreach ($entries === false ? [] : $entries as $entry) {
-            if ($entry !== '.' && $entry !== '..') {
-                $this->remove($path . '/' . $entry);
-            }
-        }
-
-        rmdir($path);
     }
 }

@@ -16,6 +16,7 @@ use LucianoPereira\Crucible\Extension\CheckRunner;
 use LucianoPereira\Crucible\Framework\TestCase;
 use LucianoPereira\Crucible\Runner\Process\Supervisor;
 use LucianoPereira\Crucible\Runner\TestRunner;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function dirname;
 use function explode;
@@ -24,21 +25,16 @@ use function file_get_contents;
 use function file_put_contents;
 use function getenv;
 use function is_array;
-use function is_dir;
-use function is_file;
 use function is_resource;
 use function is_string;
 use function json_decode;
 use function mkdir;
 use function proc_close;
 use function proc_open;
-use function rmdir;
-use function scandir;
 use function stream_get_contents;
 use function sys_get_temp_dir;
 use function trim;
 use function uniqid;
-use function unlink;
 use function var_export;
 
 use const PHP_BINARY;
@@ -78,7 +74,7 @@ final class StaticChecksFirstTest extends TestCase
 
     protected function tearDown(): void
     {
-        $this->remove($this->project);
+        TemporaryTree::remove($this->project);
     }
 
     public function testAStaticCheckRunsBeforeTheFirstTest(): void
@@ -180,24 +176,5 @@ final class StaticChecksFirstTest extends TestCase
         }
 
         return [$exit, $stdout, $events];
-    }
-
-    private function remove(string $path): void
-    {
-        if (!is_dir($path)) {
-            if (is_file($path)) {
-                unlink($path);
-            }
-
-            return;
-        }
-
-        foreach ((array) scandir($path) as $entry) {
-            if ($entry !== '.' && $entry !== '..' && is_string($entry)) {
-                $this->remove($path . '/' . $entry);
-            }
-        }
-
-        rmdir($path);
     }
 }

@@ -18,19 +18,14 @@ use LucianoPereira\Crucible\Configuration\Source;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use LucianoPereira\Crucible\Framework\TestCase;
 use LucianoPereira\Crucible\Runner\ProcessSetup;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function defined;
 use function file_put_contents;
-use function is_dir;
-use function is_file;
-use function is_string;
 use function mkdir;
 use function realpath;
-use function rmdir;
-use function scandir;
 use function sys_get_temp_dir;
 use function uniqid;
-use function unlink;
 use function var_export;
 
 /**
@@ -57,7 +52,7 @@ final class ProcessSetupBootstrapTest extends TestCase
 
     protected function tearDown(): void
     {
-        $this->remove($this->project);
+        TemporaryTree::remove($this->project);
     }
 
     public function testAnAbsoluteBootstrapPathLoads(): void
@@ -109,24 +104,5 @@ final class ProcessSetupBootstrapTest extends TestCase
         file_put_contents($this->project . '/boot.php', '<?php define(' . var_export($constant, true) . ', true);');
 
         return $constant;
-    }
-
-    private function remove(string $path): void
-    {
-        if (!is_dir($path)) {
-            if (is_file($path)) {
-                unlink($path);
-            }
-
-            return;
-        }
-
-        foreach ((array) scandir($path) as $entry) {
-            if ($entry !== '.' && $entry !== '..' && is_string($entry)) {
-                $this->remove($path . '/' . $entry);
-            }
-        }
-
-        rmdir($path);
     }
 }

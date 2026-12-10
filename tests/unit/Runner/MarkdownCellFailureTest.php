@@ -15,6 +15,7 @@ use LucianoPereira\Crucible\Dialect\Pest\PestBuilder;
 use LucianoPereira\Crucible\Framework\TestCase;
 use LucianoPereira\Crucible\Test\TestDefinition;
 use LucianoPereira\Crucible\Test\TestGroup;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function array_map;
 
@@ -93,7 +94,7 @@ final class MarkdownCellFailureTest extends TestCase
         try {
             return (new PestBuilder())->build($root . '/tests/Doc.crucible.md', 'tests/Doc.crucible.md');
         } finally {
-            $this->remove($root);
+            TemporaryTree::remove($root);
         }
     }
 }

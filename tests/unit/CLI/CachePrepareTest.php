@@ -15,6 +15,7 @@ use LucianoPereira\Crucible\CLI\Commands\RunTestsCommand;
 use LucianoPereira\Crucible\Compat\DeclaredNamesFile;
 use LucianoPereira\Crucible\Coverage\CacheManifest;
 use LucianoPereira\Crucible\Framework\TestCase;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 use LucianoPereira\Crucible\Version;
 
 use function array_keys;
@@ -23,21 +24,15 @@ use function fclose;
 use function file_get_contents;
 use function file_put_contents;
 use function getenv;
-use function is_dir;
-use function is_file;
 use function is_resource;
-use function is_string;
 use function json_decode;
 use function json_encode;
 use function mkdir;
 use function proc_close;
 use function proc_open;
-use function rmdir;
-use function scandir;
 use function stream_get_contents;
 use function sys_get_temp_dir;
 use function uniqid;
-use function unlink;
 
 use const PHP_BINARY;
 
@@ -86,7 +81,7 @@ final class CachePrepareTest extends TestCase
 
     protected function tearDown(): void
     {
-        $this->remove($this->project);
+        TemporaryTree::remove($this->project);
     }
 
     public function testARunWritesTheDeclarationsAsData(): void
@@ -173,24 +168,5 @@ final class CachePrepareTest extends TestCase
         fclose($pipes[2]);
 
         return [proc_close($process), $stdout];
-    }
-
-    private function remove(string $path): void
-    {
-        if (!is_dir($path)) {
-            if (is_file($path)) {
-                unlink($path);
-            }
-
-            return;
-        }
-
-        foreach ((array) scandir($path) as $entry) {
-            if ($entry !== '.' && $entry !== '..' && is_string($entry)) {
-                $this->remove($path . '/' . $entry);
-            }
-        }
-
-        rmdir($path);
     }
 }

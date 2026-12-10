@@ -16,15 +16,13 @@ use LucianoPereira\Crucible\Console\Runtime\Runtime;
 use LucianoPereira\Crucible\Console\Terminal\FakeTerminal;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use LucianoPereira\Crucible\Framework\TestCase;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function dirname;
-use function file_exists;
 use function file_put_contents;
 use function in_array;
 use function is_dir;
 use function mkdir;
-use function rmdir;
-use function scandir;
 use function sys_get_temp_dir;
 use function uniqid;
 use function unlink;
@@ -50,7 +48,7 @@ final class DoctorCommandTest extends TestCase
 
     protected function tearDown(): void
     {
-        $this->remove($this->dir);
+        TemporaryTree::remove($this->dir);
     }
 
     public function testACleanProjectHasNoProblems(): void
@@ -264,24 +262,5 @@ final class DoctorCommandTest extends TestCase
         $output   = $terminal instanceof FakeTerminal ? $terminal->output() : '';
 
         return [$exit, $output];
-    }
-
-    private function remove(string $path): void
-    {
-        if (!is_dir($path)) {
-            if (file_exists($path)) {
-                unlink($path);
-            }
-
-            return;
-        }
-
-        foreach ((array) scandir($path) as $entry) {
-            if ($entry !== '.' && $entry !== '..') {
-                $this->remove($path . '/' . $entry);
-            }
-        }
-
-        rmdir($path);
     }
 }
