@@ -12,6 +12,7 @@ namespace LucianoPereira\Crucible\Tests\Extension;
 
 use DateTimeImmutable;
 use LucianoPereira\Crucible\Attributes\CoversClass;
+use LucianoPereira\Crucible\Attributes\RequiresOperatingSystem;
 use LucianoPereira\Crucible\Clock\FrozenClock;
 use LucianoPereira\Crucible\Configuration\Crucible;
 use LucianoPereira\Crucible\Event\CheckFinished;
@@ -24,6 +25,13 @@ use LucianoPereira\Crucible\Extension\CommandGateRunner;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use LucianoPereira\Crucible\Framework\TestCase;
 use LucianoPereira\Crucible\Runner\CheckLog;
+
+use function escapeshellarg;
+use function getmypid;
+use function hrtime;
+use function sys_get_temp_dir;
+use function unlink;
+use function usleep;
 
 use const PHP_BINARY;
 
@@ -85,6 +93,46 @@ final class CommandGateTest extends TestCase
         $reason = $check->reason;
         self::assertNotNull($reason);
         self::assertStringContainsString('timed out', $reason);
+    }
+
+    /**
+     * Terminating the command alone left what it started running: a
+     * shell's background job wrote its file after the "timed out" verdict.
+     */
+    #[RequiresOperatingSystem('^(?!WIN)')]
+    public function testATimedOutCommandEndsWithEverythingItStarted(): void
+    {
+        $marker = sys_get_temp_dir() . '/crucible-gate-timeout-' . getmypid();
+        @unlink($marker);
+
+        $status = (new CommandGateRunner())->run(
+            new CommandGate('slow', ['sh', '-c', '(sleep 2; touch ' . escapeshellarg($marker) . ') & wait'], timeout: 1),
+            new WorkingDirectory(sys_get_temp_dir()),
+        );
+
+        usleep(2_500_000);
+
+        self::assertTrue($status->timedOut);
+        self::assertFileDoesNotExist($marker);
+        @unlink($marker);
+    }
+
+    /**
+     * proc_close() waits for the command, so one that ignored SIGTERM
+     * held the run for its whole length: six seconds for a one-second
+     * timeout. After the grace it is killed.
+     */
+    #[RequiresOperatingSystem('^(?!WIN)')]
+    public function testATimedOutCommandThatIgnoresSigtermIsKilled(): void
+    {
+        $started = hrtime(true);
+        $status  = (new CommandGateRunner())->run(
+            new CommandGate('stubborn', ['sh', '-c', 'trap "" TERM; sleep 6'], timeout: 1),
+            new WorkingDirectory(sys_get_temp_dir()),
+        );
+
+        self::assertTrue($status->timedOut);
+        self::assertLessThan(4.0, (hrtime(true) - $started) / 1e9);
     }
 
     public function testTheEventCarriesNameAndDuration(): void
