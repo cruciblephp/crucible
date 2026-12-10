@@ -26,6 +26,8 @@ parameters:
         - conformance/probes/30-extension-types/divergences.php
         # The child-process runner every conformance script shares.
         - conformance/process.php
+        # The skips every comparison probe shares.
+        - conformance/skips.php
         # The canary (D-209); its canary/ is a fixture.
         - conformance/canary.php
         # The command-line snapshot harness; its projects/ are fixtures.

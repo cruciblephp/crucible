@@ -16,15 +16,11 @@ declare(strict_types=1);
 require __DIR__ . '/probe.php';
 require __DIR__ . '/../20-cli-surface/probe.php';
 require __DIR__ . '/../../drift.php';
+require __DIR__ . '/../../skips.php';
 
-$root    = \dirname(__DIR__, 3);
-$oracles = require $root . '/conformance/oracles-registry.php';
+$root = \dirname(__DIR__, 3);
 
-if (!\file_exists($root . '/' . $oracles['phpunit-main']['probe'])) {
-    echo "SKIPPED   the phpunit oracle is not installed: ", $oracles['phpunit-main']['install'], "\n";
-
-    exit(0);
-}
+\skip_without_phpunit_oracle($root);
 
 $fixture   = $root . '/conformance/fixtures/01-outcomes';
 $scratch   = \sys_get_temp_dir() . '/crucible-teamcity-' . \getmypid();
