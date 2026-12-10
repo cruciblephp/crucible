@@ -544,6 +544,79 @@ $log = new ArrayObject();
         \expect(1)->not->toBeEmail()->not->toBeUrl();
         \expect([])->toBeAlpha();
     });
+
+    // toContain() reads a string by substring and anything iterable by
+    // membership; toContainEqual() reads only an iterable. Every verdict
+    // below was measured by executing Pest 5.1.1, in both forms.
+    $neitherStringNorIterable = static fn(): array => [5, 1.5, true, null, new stdClass(), new class {
+        public function __toString(): string
+        {
+            return 'a1';
+        }
+    }];
+
+    \test('toContain refuses a subject that is neither a string nor iterable, in both forms', function () use ($neitherStringNorIterable): void {
+        // Answering false let ->not launder the refusal into a pass:
+        // expect(5)->not->toContain(1) went green where the incumbent
+        // errors. A Stringable is refused too.
+        foreach ($neitherStringNorIterable() as $subject) {
+            \expect(fn() => (new Expectation($subject))->toContain(1))
+                ->toThrow(InvalidExpectationValue::class, 'value of type [iterable]');
+            \expect(fn() => (new Expectation($subject))->not->toContain(1))
+                ->toThrow(InvalidExpectationValue::class, 'value of type [iterable]');
+        }
+    });
+
+    \test('toContain with no needle asks nothing of the subject', function (): void {
+        // The refusal is per needle: with none, the call passes and its
+        // negation fails.
+        \expect(5)->toContain();
+        \expect(fn() => (new Expectation(5))->not->toContain())->toThrow(AssertionFailedError::class);
+    });
+
+    \test('toContainEqual refuses any non-iterable, a string included, with or without a needle', function () use ($neitherStringNorIterable): void {
+        foreach ([...$neitherStringNorIterable(), 'a1'] as $subject) {
+            \expect(fn() => (new Expectation($subject))->toContainEqual())
+                ->toThrow(InvalidExpectationValue::class, 'value of type [iterable]');
+            \expect(fn() => (new Expectation($subject))->not->toContainEqual('z'))
+                ->toThrow(InvalidExpectationValue::class, 'value of type [iterable]');
+        }
+    });
+
+    \test('toContain reads the needle through the cast when the subject is a string', function (): void {
+        \expect('a1')->toContain(1, true, null, '');
+        \expect('1.5x')->toContain(1.5);
+        \expect('a1')->not->toContain(1.5);
+        \expect('a1')->not->toContain([1]);
+    });
+
+    \test('toContain refuses a needle that cannot be read as a string, in both forms', function (): void {
+        // The incumbent dies with PHP's own Error; refusing gives the
+        // same answer, which is none, so ->not cannot pass it.
+        \expect(fn() => (new Expectation('a1'))->toContain(new stdClass()))
+            ->toThrow(InvalidExpectationValue::class, 'needle that can be read as a string');
+        \expect(fn() => (new Expectation('a1'))->not->toContain(new stdClass()))
+            ->toThrow(InvalidExpectationValue::class, 'needle that can be read as a string');
+    });
+
+    \test('toContain lets each item choose its reading under each', function (): void {
+        \expect(['abc', 'xbz'])->each->toContain('b');
+        \expect(['abc', 'xbz'])->each->not->toContain('q');
+        \expect(['a1', 'b1'])->each->toContain(1);
+        \expect([[1], [1, 2]])->each->toContain(1);
+        \expect(fn() => (new Expectation([5, 6]))->each->toContain(1))
+            ->toThrow(InvalidExpectationValue::class, 'value of type [iterable]');
+        \expect(fn() => (new Expectation([5, 6]))->each->not->toContain(1))
+            ->toThrow(InvalidExpectationValue::class, 'value of type [iterable]');
+        \expect(fn() => (new Expectation([5]))->each->toContainEqual())
+            ->toThrow(InvalidExpectationValue::class, 'value of type [iterable]');
+    });
+
+    \test('toContain keeps identity and toContainEqual equality', function (): void {
+        \expect([1])->not->toContain('1');
+        \expect([1])->toContainEqual('1');
+        \expect(new ArrayObject([1]))->toContain(1);
+    });
 });
 
 \describe('modifiers', function (): void {

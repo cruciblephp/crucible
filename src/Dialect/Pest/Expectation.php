@@ -43,7 +43,6 @@ use LucianoPereira\Crucible\Assert\Constraint\LogicalOr;
 use LucianoPereira\Crucible\Assert\Constraint\MatchesRegularExpression;
 use LucianoPereira\Crucible\Assert\Constraint\MatchesShape;
 use LucianoPereira\Crucible\Assert\Constraint\ObjectHasProperty;
-use LucianoPereira\Crucible\Assert\Constraint\StringContains;
 use LucianoPereira\Crucible\Assert\Constraint\StringEndsWith;
 use LucianoPereira\Crucible\Assert\Constraint\StringStartsWith;
 use LucianoPereira\Crucible\Assert\Constraint\TraversableContains;
@@ -1512,7 +1511,8 @@ final class Expectation
 
     /**
      * Strings check substrings; everything else checks membership —
-     * per the pest spec's dual behavior.
+     * per the pest spec's dual behavior. Each subject chooses, so
+     * `->each` over strings searches each string (ContainsNeedle).
      */
     public function toContain(mixed ...$needles): self
     {
@@ -1520,9 +1520,7 @@ final class Expectation
             return $this->assertNegatedCompound(
                 function () use ($needles): void {
                     foreach ($needles as $needle) {
-                        $this->assert(is_string($this->value) && is_string($needle)
-                            ? new StringContains($needle)
-                            : new TraversableContains($needle, strict: true));
+                        $this->assert(new ContainsNeedle($needle, self::stringify($needle)), SubjectRule::IsStringOrIterable);
                     }
                 },
                 'contains all of ' . Exporter::export($needles),
@@ -1530,17 +1528,25 @@ final class Expectation
         }
 
         foreach ($needles as $needle) {
-            $this->assert(is_string($this->value) && is_string($needle)
-                ? new StringContains($needle)
-                : new TraversableContains($needle, strict: true));
+            $this->assert(new ContainsNeedle($needle, self::stringify($needle)), SubjectRule::IsStringOrIterable);
         }
 
         return $this;
     }
 
-    /** Membership by loose equality — objects need not be the same instance. */
+    /**
+     * Membership by loose equality — objects need not be the same instance.
+     *
+     * The refusal comes before any needle. Measured, the incumbent
+     * declines `expect('a1')->toContainEqual()` with no needle at all, a
+     * string included, where toContain() reads a string by substring.
+     */
     public function toContainEqual(mixed ...$needles): self
     {
+        foreach ($this->subjects() as $subject) {
+            $this->refuse($subject, SubjectRule::IsIterable);
+        }
+
         if ($this->negated) {
             return $this->assertNegatedCompound(
                 function () use ($needles): void {
@@ -2070,10 +2076,9 @@ final class Expectation
      */
     private function assert(Constraint $constraint, ?SubjectRule $requires = null): self
     {
-        $applied  = $this->negated ? new LogicalNot($constraint) : $constraint;
-        $subjects = $this->spread ? $this->items('each') : [$this->value];
+        $applied = $this->negated ? new LogicalNot($constraint) : $constraint;
 
-        foreach ($subjects as $subject) {
+        foreach ($this->subjects() as $subject) {
             $this->refuse($subject, $requires);
 
             try {
@@ -2109,8 +2114,8 @@ final class Expectation
      * `expect(['localhost'])->each->toBeHostname()` passes, so the
      * container's own type is never what is asked about.
      *
-     * SubjectRule carries the three requirements and the wording for
-     * each, measured one at a time against the running incumbent.
+     * SubjectRule carries the requirements and the wording for each,
+     * measured one at a time against the running incumbent.
      */
     private function refuse(mixed $subject, ?SubjectRule $requires): void
     {
@@ -2119,6 +2124,17 @@ final class Expectation
         }
 
         throw new InvalidExpectationValue($requires->refusal());
+    }
+
+    /**
+     * What a matcher answers about: each item under `->each`, else the
+     * value itself.
+     *
+     * @return array<array-key, mixed>
+     */
+    private function subjects(): array
+    {
+        return $this->spread ? $this->items('each') : [$this->value];
     }
 
     /**
@@ -2309,7 +2325,9 @@ final class Expectation
 
     /**
      * The subject as the matcher should see it: the string itself, or
-     * null for anything that is not one.
+     * null for anything that is not one. toContain() reads its needle
+     * through it too, when the subject is a string: measured, the
+     * incumbent finds `1`, `true` and `null` in `'a1'`.
      *
      * Under Quirk::StringifiedSubject it is instead what PHP's cast
      * makes of the value, which is how `[]` reaches `toBeAlpha()` as
