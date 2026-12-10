@@ -24,8 +24,14 @@ declare(strict_types=1);
  * item), not a decision.
  *
  * @return array<non-empty-string, non-empty-string> matcher => reason
+ *
+ * A table of distinct matchers, each with its reason: phpcpd reads its
+ * `'matcher' => 'reason'` rows as a copy of sweep.php's grid and the CLI
+ * ledger, so it is marked rather than folded. sweep.php is regenerated, so
+ * the mark lives here.
  */
 
+// phpcpd-ignore-start
 return [
     // Namespace-targeted in BOTH engines now (D1, 2026-09-01): a
     // subject resolves to the symbol it names plus everything beneath
@@ -98,3 +104,4 @@ return [
     'toContain'      => 'variadic',
     'toContainEqual' => 'variadic',
 ];
+// phpcpd-ignore-end

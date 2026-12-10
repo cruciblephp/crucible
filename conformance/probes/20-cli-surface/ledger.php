@@ -34,7 +34,12 @@ require __DIR__ . '/../../drift.php';
  * by Crucible's parser. Kept rather than deleted so the ledger records what
  * the work bought, and asserted from the other side — an entry here that the
  * parser still refuses is a regression.
+ *
+ * A table of distinct options, each with its own verdict: phpcpd reads its
+ * `'option' => 'why'` rows as a copy of probe 28's matcher tables, so the
+ * table is marked rather than folded.
  */
+// phpcpd-ignore-start
 const COVERED = [
     '--retry'                                                  => 'accepted as the PHPUnit spelling of --retries; N is total attempts, converted at parse time',
     '--bootstrap'                                              => 'resolves the configuration ->bootstrap(); rides the worker manifest',
@@ -157,6 +162,7 @@ const COVERED = [
     '--display-incomplete'                                     => 'lists the incomplete tests and their reasons',
     '--display-all-issues'                                     => 'resolves to all six at parse time',
 ];
+// phpcpd-ignore-end
 
 /**
  * The backlog, now empty: every option the oracle offers is accepted.

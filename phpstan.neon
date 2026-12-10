@@ -28,6 +28,8 @@ parameters:
         - conformance/process.php
         # The skips every comparison probe shares.
         - conformance/skips.php
+        # The commands and two-way drift the comparison probes share.
+        - conformance/compare.php
         # The command-line snapshot harness; its projects/ are fixtures.
         - conformance/cli/run.php
         - conformance/cli/cases.php
