@@ -243,6 +243,7 @@ fingerprint sha256:0d5b28d8eb5c5e69
 | `conformance/probes/21-coverage-xml/compare.php` | **25 of the incumbent's 25 XML shapes**, no divergence in either direction |
 | `conformance/probes/22-report-formats/compare.php` | **every shape, all five formats** — Clover 10/10, OpenClover 10/10, Cobertura 11/11, Crap4J 20/20, JUnit 7/7 |
 | `conformance/probes/23-report-values/compare.php` | **every number, all four formats** — Clover 9/9, Cobertura 6/6, Crap4J 5/5, JUnit 5/5 |
+| `conformance/probes/31-report-documents/compare.php` | **whole documents, line for line** — Clover 70/70, Crap4J 191/191, OpenClover 71/72, the one line the coverage library's version (D-217) |
 | `conformance/probes/24-teamcity/compare.php` | **every service message** — 10/10, no divergence either way |
 | `conformance/probes/25-coverage-php/compare.php` | plain data, announces its format, agrees with the same run's XML |
 | `conformance/probes/26-human-coverage/compare.php` | text, HTML and Clover agree, and match the incumbent — 3 of 7 |
@@ -251,7 +252,7 @@ fingerprint sha256:0d5b28d8eb5c5e69
 | `conformance/probes/30-extension-types/compare.php` | **147 fixture lines** — what the analyser knows after every narrowing assertion (three spellings, both forms) and every Pest matcher (chain and subject) — Crucible's PHPStan extension against a record of phpstan-phpunit 2.0.18 and pest-plugin-phpstan 5.2.1, the record re-proved against them live from `pest-oracle`. All agree on the chain; **20 lines named** where Crucible narrows the subject variable and the incumbent does not (D-128, D-129) |
 | `tests/unit/Types/TypeExpressionAgreementTest.php` | **81 values** over the type-string grammar: Crucible's run-time reading of a PHPStan type against PHPStan's own (each value narrowed and dumped by the real phpstan). All agree (D-131) |
 | `crucible --filter SarifSchema` | the SARIF report **validates against OASIS sarif-schema-2.1.0.json**, every outcome the driver declares a rule for exercised in one run |
-| `conformance/probes/29-reproducible/compare.php` | JSON, SARIF and Clover **byte-identical across two `--reproducible` runs**, and varying without the flag — the control that stops the probe passing vacuously |
+| `conformance/probes/29-reproducible/compare.php` | JSON, SARIF, Clover, Crap4J and the coverage XML index **byte-identical across two `--reproducible` runs**, and varying without the flag — the control that stops the probe passing vacuously (D-216) |
 | `crucible` (full suite) | 1086 of 1088, the 2 skips xdebug's coverage mode |
 | `crucible -d xdebug.mode=coverage` | **1088 of 1088, nothing skipped** |
 

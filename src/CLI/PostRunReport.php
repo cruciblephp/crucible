@@ -299,7 +299,7 @@ final readonly class PostRunReport
         }
 
         if ($options->coverageCrap4j !== null) {
-            $this->writeCoverage('Crap4J', $options->coverageCrap4j, $workingDirectory, (new Crap4jWriter())->write($data, $workingDirectory->path, $this->clock->now()));
+            $this->writeCoverage('Crap4J', $options->coverageCrap4j, $workingDirectory, (new Crap4jWriter())->write($data, $this->clock->now()));
         }
 
         if ($options->coverageXml !== null) {

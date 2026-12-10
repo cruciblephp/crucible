@@ -8590,3 +8590,57 @@ and 09:38:09 in a measured pair. Probe 29 compared JSON, SARIF and Clover, so it
 byte for byte, with the without-the-flag control. With the writers reverted: `DRIFT` for both.
 With them: five `OK`. The probe now runs from the repository root wherever it was started,
 since every other folder made it compare nothing.
+
+### D-217: Clover, OpenClover and Crap4J are the incumbent's documents, line for line
+
+D-168 says the XML, Cobertura and Crap4J writers keep the incumbents' own numbers, and probes 22
+and 23 held them to it, but only as shapes and as numbers with formatting set aside, over one class
+in no namespace. Probe 31 compares whole documents with PHPUnit 13.4.7: every element in order,
+with its attributes and its text, the generation time and the fixture's path set aside. Its
+fixture has two namespaces, methods run in part, every parameter shape, a promoted constructor, a
+one-line method and a method named with a keyword. Before: 252 lines in one document and not the
+other, over the three formats.
+
+What was wrong, each a cause of its own:
+
+- **Methods missing from every report.** One that returns by reference (`function &all()`), and
+  one named with a keyword (`list`, `empty`, `match`, `fn`), which PHP allows and the tokenizer
+  hands over as a keyword token. Declaring `match`, `fn` or `do` also opened that construct, so
+  `=>` in the method's own body counted as arms.
+- **A method's range.** The end came from the start line of the token before `}`, which falls one
+  line short when that token is the newline, and a second pass stretched every method to the next
+  line holding only a brace. A one-line method took the next method's brace, and the coverage map
+  then dropped that brace as redundant, so an empty method after a one-liner read as never run.
+  The end is now the line that token ends on, and the second pass is gone. A method's statements
+  start at its body: a promoted parameter is a line Xdebug reports, and no statement.
+- **The signature.** `static half()` and `private check()` where the incumbent writes
+  `half(bool $a, bool $b): int`: each parameter's type and name and the return type, with `&`
+  for a by-reference method, and no default, modifier, attribute, `&` or `...`. A type prints as
+  written with its spaces gone, except that a single class name, nullable or not, loses its
+  leading backslash: `?DateTimeInterface`, but `\Countable|null`. The coverage XML prints the
+  same; Cobertura prints the parameter list alone.
+- **Covered methods.** Any method that ran counted as covered. The incumbent counts one whose
+  every line ran, so a half-run method raised `coveredmethods`.
+- **Rows.** All method rows came first, then every statement. The incumbent writes one row per
+  line in line order, the method's row where a statement shares its line; that statement still
+  counts in `statements`.
+- **OpenClover packages** each carried the whole project's totals.
+- **Numbers.** `1.00` and `50.00` where the incumbent prints `1` and `50`, and Crap4J rounded
+  through `round()` first, so 4.125 printed 4.13 where sprintf's rounding prints 4.12.
+  `ReportNumber` is the one home for the rule, used by Clover, Crap4J and the coverage XML's
+  method rows.
+- **Crap4J's `<project/>`** is empty, as the incumbent's is; Crucible wrote the working
+  directory, which also differed between machines.
+
+**Kept: the OpenClover version.** The incumbent writes its coverage library's release in
+`clover="…"`; Crucible writes the format's `3.2.0`. It is the one recorded line.
+
+**Not compared here: Cobertura and the coverage XML.** Both are measured to differ in their whole
+layout, Cobertura's packages being files where Crucible's are directories, and the XML report's
+directory tree and totals. Each is its own entry; this one fixes only what they share with the
+three above, the signature and the method range.
+
+✓ Probe 31: Clover 70 of 70 lines, Crap4J 191 of 191, OpenClover 71 of 72, the version line
+recorded. With the source reverted: 252 unrecorded. Probes 21, 22, 23 and 26 still pass.
+`tests/unit/Coverage/MethodShape.crucible.md`, 8 tests; with the source reverted, 7 fail and
+the eighth, the number rule, is the new class.

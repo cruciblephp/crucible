@@ -137,7 +137,9 @@ final readonly class CoberturaWriter
                     $methods .= sprintf(
                         "            <method name=\"%s\" signature=\"%s\" line-rate=\"%s\" branch-rate=\"%s\" complexity=\"%d\">\n              <lines>\n%s              </lines>\n            </method>\n",
                         htmlspecialchars($method->name, ENT_XML1 | ENT_QUOTES),
-                        htmlspecialchars($method->signature(), ENT_XML1 | ENT_QUOTES),
+                        // Cobertura's signature is the parameter list
+                        // alone; the name stands beside it.
+                        htmlspecialchars($method->parameters, ENT_XML1 | ENT_QUOTES),
                         $this->rate($ownCovered, $ownValid),
                         $this->rate(0, 0),
                         $method->complexity,

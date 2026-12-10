@@ -13,6 +13,7 @@
         "tests/_fixtures",
         "conformance/probes/28-pest-matchers/arch-fixture",
         "conformance/probes/30-extension-types/fixture",
+        "conformance/probes/31-report-documents/fixture",
         "conformance/cli/projects"
     ],
     "rules": {

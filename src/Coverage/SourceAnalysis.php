@@ -13,15 +13,20 @@ namespace LucianoPereira\Crucible\Coverage;
 use PhpToken;
 
 use function array_diff_key;
-use function array_keys;
 use function array_pop;
 use function count;
 use function file_get_contents;
 use function filemtime;
+use function implode;
 use function in_array;
 use function is_array;
 use function is_file;
 use function ltrim;
+use function preg_match;
+use function str_starts_with;
+use function strpbrk;
+use function strtolower;
+use function substr;
 use function substr_count;
 use function token_get_all;
 
@@ -50,6 +55,15 @@ final readonly class SourceAnalysis
     private const array DECISIONS = [
         T_IF, T_ELSEIF, T_FOR, T_FOREACH, T_WHILE, T_CASE, T_CATCH,
         T_BOOLEAN_AND, T_BOOLEAN_OR, T_LOGICAL_AND, T_LOGICAL_OR,
+    ];
+
+    /**
+     * What makes a constructor parameter a promoted property, by text:
+     * the asymmetric `public(set)` forms are tokens only from PHP 8.4.
+     */
+    private const array PROMOTION_MODIFIERS = [
+        'public', 'protected', 'private', 'readonly', 'final',
+        'public(set)', 'protected(set)', 'private(set)',
     ];
 
     /** What a `?` follows when it opens a ternary rather than a nullable type. */
@@ -133,7 +147,7 @@ final readonly class SourceAnalysis
         /** @var ?array{name: string, namespace: string, methods: array<string, SourceMethod>, depth: int} $current */
         $current = null;
 
-        /** @var ?array{name: string, start: int, complexity: int, depth: int, static: bool, visibility: string} $method */
+        /** @var ?array{name: string, start: int, complexity: int, depth: int, static: bool, visibility: string, header: array{parameters: string, returnType: string, byReference: bool, bodyLine: int}} $method */
         $method = null;
 
         $depth     = 0;
@@ -180,7 +194,13 @@ final readonly class SourceAnalysis
                 $depth--;
 
                 if ($method !== null && $depth === $method['depth']) {
-                    $line = self::lineOf($tokens, $i);
+                    // A method ends on its closing brace, not its last
+                    // statement: the implicit return lives on the brace,
+                    // the incumbent reports it as the end, and for a body
+                    // that is only a comment it is the one line coverage
+                    // can measure. The bare `}` carries no line, so the
+                    // token before it decides: where that token ends.
+                    $line = self::lineAfter($tokens, $i - 1);
 
                     /** @var array{name: string, namespace: string, methods: array<string, SourceMethod>, depth: int} $current */
                     $current['methods'][$method['name']] = new SourceMethod(
@@ -190,6 +210,10 @@ final readonly class SourceAnalysis
                         $method['complexity'],
                         $method['visibility'],
                         $method['static'],
+                        $method['header']['parameters'],
+                        $method['header']['returnType'],
+                        $method['header']['byReference'],
+                        $method['header']['bodyLine'],
                     );
 
                     $method = null;
@@ -273,19 +297,21 @@ final readonly class SourceAnalysis
                 continue;
             }
 
-            if ($token[0] === T_DO) {
+            // A method may be named `do`, `match` or `fn`; declaring one
+            // opens no loop, no match block and no arrow function.
+            if ($token[0] === T_DO && !self::isMemberName($tokens, $i)) {
                 $pendingDo++;
 
                 continue;
             }
 
-            if ($token[0] === T_MATCH) {
+            if ($token[0] === T_MATCH && !self::isMemberName($tokens, $i)) {
                 $pendingMatch = true;
 
                 continue;
             }
 
-            if ($token[0] === T_FN) {
+            if ($token[0] === T_FN && !self::isMemberName($tokens, $i)) {
                 $pendingFn++;
 
                 continue;
@@ -354,7 +380,7 @@ final readonly class SourceAnalysis
                     break;
 
                 case T_FUNCTION:
-                    $name = self::nameAfter($tokens, $i);
+                    $name = self::nameAfter($tokens, $i, member: true);
 
                     if ($name !== '' && $current !== null && $method === null) {
                         $method = [
@@ -364,6 +390,7 @@ final readonly class SourceAnalysis
                             'depth'      => $depth,
                             'static'     => $modifiers['static'],
                             'visibility' => $modifiers['visibility'],
+                            'header'     => self::header($tokens, $i),
                         ];
                     }
 
@@ -387,54 +414,7 @@ final readonly class SourceAnalysis
 
         $braceLines = self::braceLines($source);
 
-        return new self(self::extendToBraces($classes, $braceLines), self::lineCounts($source, $tokens), $braceLines);
-    }
-
-    /**
-     * A method ends at its closing brace, not at its last statement.
-     *
-     * The token walk cannot see it: token_get_all hands back a bare
-     * string for `}` with no line attached, so lineOf() reports the last
-     * token that had one. The implicit return lives on that brace, the
-     * incumbent reports it as the method's end, and for a body that is
-     * only a comment it is the sole line coverage can measure — so a
-     * method whose range stops short reports itself untested.
-     *
-     * @param array<string, SourceClass> $classes
-     * @param array<int, true>           $braceLines
-     *
-     * @return array<string, SourceClass>
-     */
-    private static function extendToBraces(array $classes, array $braceLines): array
-    {
-        $extended = [];
-
-        foreach ($classes as $qualified => $class) {
-            $methods = [];
-
-            foreach ($class->methods as $name => $method) {
-                $closing = null;
-
-                foreach (array_keys($braceLines) as $line) {
-                    if ($line > $method->endLine && ($closing === null || $line < $closing)) {
-                        $closing = $line;
-                    }
-                }
-
-                $methods[$name] = $closing === null ? $method : new SourceMethod(
-                    $method->name,
-                    $method->startLine,
-                    $closing,
-                    $method->complexity,
-                    $method->visibility,
-                    $method->static,
-                );
-            }
-
-            $extended[$qualified] = new SourceClass($class->name, $class->namespace, $methods);
-        }
-
-        return $extended;
+        return new self($classes, self::lineCounts($source, $tokens), $braceLines);
     }
 
     /**
@@ -574,8 +554,11 @@ final readonly class SourceAnalysis
 
     /**
      * @param list<array{int, string, int}|string> $tokens
+     * @param bool $member a method's name, which may be any keyword: `list`, `empty`, `match`
+     *                     and `for` reach the tokenizer as keyword tokens. A class's name may
+     *                     not, and the word after an anonymous `class` is `extends`.
      */
-    private static function nameAfter(array $tokens, int $index): string
+    private static function nameAfter(array $tokens, int $index, bool $member = false): string
     {
         $counter = count($tokens);
         for ($i = $index + 1; $i < $counter; $i++) {
@@ -587,7 +570,9 @@ final readonly class SourceAnalysis
                 return '';
             }
 
-            if (in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT, T_ATTRIBUTE], true)) {
+            // `function &foo()` returns by reference, and is named like
+            // any other; header() records the `&`.
+            if (in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT, T_ATTRIBUTE, T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG], true)) {
                 continue;
             }
 
@@ -595,8 +580,11 @@ final readonly class SourceAnalysis
                 return $token[1];
             }
 
-            // `function &foo()` returns by reference; `namespace\` is a
-            // relative name, not a declaration.
+            if ($member && preg_match('/^[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*$/', $token[1]) === 1) {
+                return $token[1];
+            }
+
+            // `namespace\` is a relative name, not a declaration.
             return '';
         }
 
@@ -604,15 +592,172 @@ final readonly class SourceAnalysis
     }
 
     /**
+     * What a report prints of a method's declaration, read from the
+     * tokens after `function`: whether it returns by reference, each
+     * parameter's type and name, the return type, and the line its body
+     * opens on (0 when it has none, as an abstract method has none).
+     *
+     * @param list<array{int, string, int}|string> $tokens
+     *
+     * @return array{parameters: string, returnType: string, byReference: bool, bodyLine: int}
+     */
+    private static function header(array $tokens, int $index): array
+    {
+        $counter     = count($tokens);
+        $byReference = false;
+        $i           = $index + 1;
+
+        for (; $i < $counter && $tokens[$i] !== '('; $i++) {
+            if (is_array($tokens[$i]) && $tokens[$i][0] === T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG) {
+                $byReference = true;
+            }
+        }
+
+        // Split at the commas between parameters, never at one inside a
+        // default's array or call, an attribute's arguments or a DNF
+        // type's parentheses.
+        $parameters = [];
+        $current    = [];
+        $nesting    = 0;
+
+        for ($i++; $i < $counter; $i++) {
+            $token = $tokens[$i];
+
+            if (in_array($token, ['(', '[', '{'], true) || (is_array($token) && in_array($token[0], [T_ATTRIBUTE, T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true))) {
+                $nesting++;
+            } elseif (in_array($token, [')', ']', '}'], true)) {
+                if ($nesting === 0) {
+                    break;
+                }
+
+                $nesting--;
+            } elseif ($token === ',' && $nesting === 0) {
+                $parameters[] = $current;
+                $current      = [];
+
+                continue;
+            }
+
+            $current[] = $token;
+        }
+
+        $parameters[] = $current;
+
+        $returnType = '';
+        $bodyLine   = 0;
+
+        for ($i++; $i < $counter; $i++) {
+            $token = $tokens[$i];
+
+            if ($token === '{') {
+                $bodyLine = self::lineAfter($tokens, $i - 1);
+
+                break;
+            }
+
+            if ($token === ';') {
+                break;
+            }
+
+            if ($token !== ':' && (!is_array($token) || !in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true))) {
+                $returnType .= is_array($token) ? $token[1] : $token;
+            }
+        }
+
+        $printed = [];
+
+        foreach ($parameters as $parameter) {
+            $text = self::parameter($parameter);
+
+            if ($text !== '') {
+                $printed[] = $text;
+            }
+        }
+
+        return [
+            'parameters'  => implode(', ', $printed),
+            'returnType'  => self::typeName($returnType),
+            'byReference' => $byReference,
+            'bodyLine'    => $bodyLine,
+        ];
+    }
+
+    /**
+     * One parameter as a report prints it: its type and its name.
+     * Attributes, modifiers of a promoted property, `&`, `...` and the
+     * default are left out; empty for the space after a trailing comma.
+     *
      * @param list<array{int, string, int}|string> $tokens
      */
-    private static function lineOf(array $tokens, int $index): int
+    private static function parameter(array $tokens): string
+    {
+        $type      = '';
+        $attribute = 0;
+
+        foreach ($tokens as $token) {
+            if (is_array($token) && $token[0] === T_ATTRIBUTE) {
+                $attribute++;
+
+                continue;
+            }
+
+            if ($attribute > 0) {
+                if ($token === '[') {
+                    $attribute++;
+                } elseif ($token === ']') {
+                    $attribute--;
+                }
+
+                continue;
+            }
+
+            if (is_array($token) && $token[0] === T_VARIABLE) {
+                $type = self::typeName($type);
+
+                return $type === '' ? $token[1] : $type . ' ' . $token[1];
+            }
+
+            if (is_array($token)
+                && (in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT, T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG, T_ELLIPSIS], true)
+                    || in_array(strtolower($token[1]), self::PROMOTION_MODIFIERS, true))) {
+                continue;
+            }
+
+            $type .= is_array($token) ? $token[1] : $token;
+        }
+
+        return '';
+    }
+
+    /**
+     * A type as a report prints it: a single class name, nullable or
+     * not, loses its leading backslash, and one inside a union or an
+     * intersection keeps it, as written. Whitespace inside the type is
+     * already gone.
+     */
+    private static function typeName(string $type): string
+    {
+        if (strpbrk($type, '|&(') !== false) {
+            return $type;
+        }
+
+        return str_starts_with($type, '?') ? '?' . ltrim(substr($type, 1), '\\') : ltrim($type, '\\');
+    }
+
+    /**
+     * The line a token ends on. A bare-string token carries no line, so
+     * the nearest token before it that does decides; a bare string never
+     * holds a newline, so that is the line it ends on too.
+     *
+     * @param list<array{int, string, int}|string> $tokens
+     */
+    private static function lineAfter(array $tokens, int $index): int
     {
         for ($i = $index; $i >= 0; $i--) {
             $token = $tokens[$i];
 
             if (is_array($token)) {
-                return $token[2];
+                return $token[2] + substr_count($token[1], "\n");
             }
         }
 

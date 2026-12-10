@@ -34,10 +34,12 @@ final readonly class Crap4jWriter
     public function __construct(private int $threshold = 30) {}
 
     /**
-     * @param non-empty-string $root absolute project root
+     * The document's `<project/>` is empty, as the incumbent's is: it
+     * names no project, and a path there would differ between machines.
+     *
      * @param ?DateTimeImmutable $at the run's instant, which `--reproducible` freezes; the wall clock when absent
      */
-    public function write(CoverageData $data, string $root, ?DateTimeImmutable $at = null): string
+    public function write(CoverageData $data, ?DateTimeImmutable $at = null): string
     {
         $lines = $data->lines;
 
@@ -74,9 +76,9 @@ final readonly class Crap4jWriter
                         $this->escape($method->name),
                         $this->escape($method->signature()),
                         $this->escape($method->signature()),
-                        $this->number($crap),
+                        ReportNumber::format($crap),
                         $method->complexity,
-                        $this->number($coverage),
+                        ReportNumber::format($coverage),
                         (int) round($crap >= $this->threshold ? $method->complexity * (1.0 - $coverage / 100) + $method->complexity / $this->threshold : 0.0),
                     );
                 }
@@ -84,14 +86,13 @@ final readonly class Crap4jWriter
         }
 
         return sprintf(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<crap_result>\n  <project>%s</project>\n  <timestamp>%s</timestamp>\n  <stats>\n    <name>Method Crap Stats</name>\n    <methodCount>%d</methodCount>\n    <crapMethodCount>%d</crapMethodCount>\n    <crapLoad>%d</crapLoad>\n    <totalCrap>%s</totalCrap>\n    <crapMethodPercent>%s</crapMethodPercent>\n  </stats>\n  <methods>\n%s  </methods>\n</crap_result>\n",
-            $this->escape($root),
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<crap_result>\n  <project/>\n  <timestamp>%s</timestamp>\n  <stats>\n    <name>Method Crap Stats</name>\n    <methodCount>%d</methodCount>\n    <crapMethodCount>%d</crapMethodCount>\n    <crapLoad>%d</crapLoad>\n    <totalCrap>%s</totalCrap>\n    <crapMethodPercent>%s</crapMethodPercent>\n  </stats>\n  <methods>\n%s  </methods>\n</crap_result>\n",
             ($at ?? new DateTimeImmutable())->format('Y-m-d H:i:s'),
             $methodCount,
             $crapCount,
             (int) round($totalLoad),
-            $this->number($totalCrap),
-            $this->number($methodCount === 0 ? 0.0 : 100 * $crapCount / $methodCount),
+            ReportNumber::format($totalCrap),
+            ReportNumber::format($methodCount === 0 ? 0.0 : 100 * $crapCount / $methodCount),
             $methods,
         );
     }
@@ -99,10 +100,5 @@ final readonly class Crap4jWriter
     private function escape(string $value): string
     {
         return htmlspecialchars($value, ENT_XML1 | ENT_QUOTES);
-    }
-
-    private function number(float $value): string
-    {
-        return sprintf('%01.2F', round($value, 2));
     }
 }
