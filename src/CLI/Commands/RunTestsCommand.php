@@ -211,16 +211,17 @@ final class RunTestsCommand
 
         try {
             // --no-configuration runs against no crucible.php at all: no
-            // suites, so nothing to discover. It exists to prove the file is
-            // not being read, which is the only thing it can prove here —
-            // Crucible takes no positional paths to run instead.
+            // configured suites, so a path given on the command line runs
+            // on its own, and with no path there is nothing to discover.
             $loaded = $options->noConfiguration
                 ? new LoadedConfiguration(Crucible::configure()->build(), '(none)')
                 : (new Loader())->load($workingDirectory, $options->configuration);
         } catch (Exception $e) {
             CliOutput::line($e->getMessage());
 
-            return 1;
+            // Missing or broken alike, the run cannot proceed: PHPUnit
+            // exits 2 for both.
+            return 2;
         }
 
         $configuration = $loaded->configuration;
@@ -266,6 +267,18 @@ final class RunTestsCommand
         }
 
         $overrides = $this->overrides($options, $workingDirectory);
+
+        // A bootstrap that is not there is a run that cannot proceed.
+        // Skipped instead, the tests ran without the autoloader or the
+        // application it would have booted, and a suite that happened not
+        // to need it passed.
+        $bootstrap = $overrides->bootstrap ?? $configuration->bootstrap;
+
+        if ($bootstrap !== null && !is_file($workingDirectory->absolute($bootstrap))) {
+            CliOutput::line(sprintf('Bootstrap "%s" does not exist.', $workingDirectory->absolute($bootstrap)));
+
+            return 2;
+        }
 
         $includedBeforeBootstrap = get_included_files();
 
@@ -512,7 +525,7 @@ final class RunTestsCommand
             if (!$order instanceof ExecutionOrder) {
                 CliOutput::line(sprintf('Unknown --order-by value "%s": use default, defects, duration, random, reverse or size.', $options->orderBy));
 
-                return 1;
+                return 2;
             }
         }
 

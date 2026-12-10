@@ -8669,3 +8669,39 @@ seconds; with `sleep 600`, after ten minutes.
 ✓ `tests/unit/Extension/GateTimeout.crucible.md`, 2 tests: the marker is never written, and the
 SIGTERM-ignoring gate's verdict comes in under 4 seconds (measured 2.1). With the runner
 reverted, both fail: the marker exists, and 6.04 seconds.
+
+### D-219: a run that cannot proceed exits 2, and a missing bootstrap is one
+
+HELP.md's table gives 2 for a run that could not proceed: a configuration error, an unknown
+option. The binary exited 1 for each. Measured on PHPUnit 13.4.7 and on Crucible before this
+entry:
+
+| Command line | PHPUnit | Crucible before | Crucible now |
+|---|---|---|---|
+| an unknown option | 2 | 1 | 2 |
+| an option missing its value (`--filter` last) | 2 | 1 | 2 |
+| `--order-by sideways` | 2 | 1 | 2 |
+| a configuration file that is missing | 2 | 1 | 2 |
+| a configuration file that does not load | 2 (XML that does not parse) | 1 | 2 |
+| `--bootstrap missing.php` | 2, with its own message | **0**, the tests ran | 2, `Bootstrap "<path>" does not exist.` |
+| `--testsuite nope` | 1 | 1 | 1 |
+
+- **Every refusal of the option parser exits 2.** Some refuse what PHPUnit accepts (`--colors
+  sideways` and `--columns abc` run, exit 0, on PHPUnit): Crucible refuses rather than ignores,
+  and a refusal is a run that could not proceed.
+- **A missing bootstrap is refused before the run.** `ProcessSetup` skipped a bootstrap that was
+  not a file without a word; the tests ran without the autoloader or the application it would
+  have booted, and a suite that did not need it passed. Checked in `RunTestsCommand`, after the
+  configuration, against the same override-over-configuration path `ProcessSetup` loads.
+- **The unresolvable-path rule keeps its test, on another path.** The impact rule that a path
+  which cannot be resolved widens with a note took a broken bootstrap symlink as its example.
+  That bootstrap is now refused first, so `EnvironmentPathImpactTest` holds the rule on a
+  declared environment file, which Crucible never loads, and pins the refusal separately.
+- **The CLI snapshot harness** replaced the temporary copy's path as written, and on macOS the
+  run prints it resolved, `/private/var/…`: 36 of 43 cases differed on that path. It replaces
+  both now. The `list-suites` snapshot still said `Vitest` where the binary has printed
+  `JavaScript` since D-212; re-recorded. Two cases join: `missing-config`, `missing-bootstrap`.
+
+✓ `tests/unit/CLI/RefusedRun.crucible.md`, 7 tests; with the source reverted, the six refusals
+fail (exit 1) and the unknown suite passes. `conformance/cli/run.php`: 45 cases, every snapshot
+holds.

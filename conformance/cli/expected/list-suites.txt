@@ -7,6 +7,6 @@ Configuration: <project>/crucible.php
 
 Available test suite:
  - unit (2 tests)
- - vitest (Vitest, js)
+ - vitest (JavaScript, js)
 --- stderr
 

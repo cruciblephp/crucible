@@ -1,5 +1,5 @@
 argv: 
-exit: 1
+exit: 2
 --- stdout
 crucible <version> by Luciano Federico Pereira.
 
