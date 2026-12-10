@@ -46,7 +46,9 @@ final readonly class AtomicFile
     {
         $directory = dirname($file);
 
-        if (!is_dir($directory) && !mkdir($directory, 0o777, true) && !is_dir($directory)) {
+        // Silenced like every call below: a failure is answered by the
+        // return value, not by a warning the caller never asked for.
+        if (!is_dir($directory) && !@mkdir($directory, 0o777, true) && !is_dir($directory)) {
             return false;
         }
 

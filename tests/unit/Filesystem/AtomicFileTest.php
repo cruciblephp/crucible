@@ -42,17 +42,27 @@ final class AtomicFileTest extends TestCase
 
     protected function tearDown(): void
     {
-        if (!is_dir($this->directory)) {
+        $this->remove($this->directory);
+    }
+
+    /** A test writes one level down (nested/), so the removal recurses. */
+    private function remove(string $path): void
+    {
+        if (!is_dir($path)) {
+            if (is_file($path)) {
+                unlink($path);
+            }
+
             return;
         }
 
-        foreach ((array) scandir($this->directory) as $entry) {
+        foreach ((array) scandir($path) as $entry) {
             if ($entry !== '.' && $entry !== '..' && is_string($entry)) {
-                unlink($this->directory . '/' . $entry);
+                $this->remove($path . '/' . $entry);
             }
         }
 
-        rmdir($this->directory);
+        rmdir($path);
     }
 
     public function testItCreatesTheDirectoryAndWritesTheFile(): void
