@@ -18,9 +18,7 @@ use LucianoPereira\Crucible\Coverage\CoverageDriver;
 use LucianoPereira\Crucible\Coverage\CoverageWindow;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use LucianoPereira\Crucible\Framework\TestCase;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
-use SplFileInfo;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function file_put_contents;
 use function is_file;
@@ -28,10 +26,8 @@ use function is_string;
 use function mkdir;
 use function ob_get_clean;
 use function ob_start;
-use function rmdir;
 use function sys_get_temp_dir;
 use function uniqid;
-use function unlink;
 
 /**
  * Where a coverage file goes (D-148). PHPUnit 13.4.3 creates the missing
@@ -51,15 +47,7 @@ final class CoverageFilesTest extends TestCase
 
     protected function tearDown(): void
     {
-        $entries = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($this->root, RecursiveDirectoryIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
-
-        foreach ($entries as $entry) {
-            if ($entry instanceof SplFileInfo) {
-                $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
-            }
-        }
-
-        rmdir($this->root);
+        TemporaryTree::remove($this->root);
     }
 
     public function testAMissingDirectoryIsCreated(): void

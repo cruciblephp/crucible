@@ -17,17 +17,13 @@ use LucianoPereira\Crucible\Mutation\ColdMutantExecutor;
 use LucianoPereira\Crucible\Mutation\Mutant;
 use LucianoPereira\Crucible\Mutation\MutationAutoloader;
 use LucianoPereira\Crucible\Mutation\MutationOutcome;
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
 
 use function dirname;
 use function file_put_contents;
-use function is_dir;
-use function is_file;
 use function mkdir;
-use function rmdir;
-use function scandir;
 use function sys_get_temp_dir;
 use function uniqid;
-use function unlink;
 
 /**
  * The cold path end to end, spawning the real `crucible --worker` against a
@@ -102,7 +98,7 @@ final class ColdMutantExecutorTest extends TestCase
 
     protected function tearDown(): void
     {
-        $this->deleteTree($this->dir);
+        TemporaryTree::remove($this->dir);
     }
 
     private function executor(): ColdMutantExecutor
@@ -204,30 +200,5 @@ final class ColdMutantExecutorTest extends TestCase
     private function write(string $path, string $contents): void
     {
         file_put_contents($path, $contents . "\n");
-    }
-
-    private function deleteTree(string $dir): void
-    {
-        if ($dir === '' || !is_dir($dir)) {
-            return;
-        }
-
-        $entries = scandir($dir);
-
-        foreach ($entries === false ? [] : $entries as $entry) {
-            if ($entry === '.' || $entry === '..') {
-                continue;
-            }
-
-            $path = $dir . '/' . $entry;
-
-            if (is_dir($path)) {
-                $this->deleteTree($path);
-            } elseif (is_file($path)) {
-                unlink($path);
-            }
-        }
-
-        rmdir($dir);
     }
 }

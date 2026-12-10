@@ -21,6 +21,8 @@ declare(strict_types=1);
  * tell those apart — the control is what separates them.
  */
 
+require_once __DIR__ . '/../../scratch.php';
+
 $root   = \dirname(__DIR__, 3);
 $binary = $root . '/crucible';
 $temp   = \sys_get_temp_dir() . '/crucible-reproducible-' . \getmypid();
@@ -105,9 +107,6 @@ foreach ($withA as $format => $contents) {
     echo 'OK        ', $format, " is byte-identical with the flag and varies without it\n";
 }
 
-\array_map('unlink', \glob($temp . '/*-xml/*') ?: []);
-\array_map('rmdir', \glob($temp . '/*-xml') ?: []);
-\array_map('unlink', \glob($temp . '/*') ?: []);
-@\rmdir($temp);
+\remove_tree($temp);
 
 exit($findings === 0 ? 0 : 1);

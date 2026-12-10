@@ -33,6 +33,7 @@ $root = \dirname(__DIR__, 2);
 $cases = require __DIR__ . '/cases.php';
 
 require __DIR__ . '/../process.php';
+require_once __DIR__ . '/../scratch.php';
 
 $given     = $_SERVER['argv'] ?? [];
 $arguments = \array_values(\array_filter(\array_slice(\is_array($given) ? $given : [], 1), \is_string(...)));
@@ -167,7 +168,7 @@ function runCase(string $root, string $project, array $argv): string
     $snapshot = 'argv: ' . \implode(' ', $argv) . "\nexit: " . $exit . "\n--- stdout\n" . \normalise($stdout, $copy, $root)
         . "--- stderr\n" . \normalise($stderr, $copy, $root);
 
-    \exec('rm -rf ' . \escapeshellarg($copy));
+    \remove_tree($copy);
 
     return $snapshot;
 }

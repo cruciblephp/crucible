@@ -8,6 +8,8 @@ which stays 1 here too.
 ```php
 declare(strict_types=1);
 
+use LucianoPereira\Crucible\Tests\Support\TemporaryTree;
+
 /**
  * Runs the binary in a fresh project with one suite and no tests, and returns its exit code
  * and stdout. A configuration given as text replaces the project's own.
@@ -46,7 +48,7 @@ function refusedRun(array $argv, ?string $configuration = null): array
     stream_get_contents($pipes[2]);
     $exit = proc_close($process);
 
-    exec('rm -rf ' . escapeshellarg($project));
+    TemporaryTree::remove($project);
 
     return [$exit, $stdout];
 }
