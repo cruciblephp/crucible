@@ -31,6 +31,7 @@ stops the run with exit 2. Unknown options are errors, never ignored. A CLI opti
 | `crucible mutate` | Mutation-test the covered source and report the score (run `--coverage` first) |
 | `crucible compat-check` | Diagnose tests that pass on the real incumbent (pest, else phpunit) but fail on Crucible |
 | `crucible extensions` | List registered report-format, subscriber, and progress-view plugins and their availability |
+| `crucible completion <shell>` | Prints the tab-completion script for `bash`, `zsh` or `fish` |
 
 ---
 
@@ -425,10 +426,14 @@ command line written against PHPUnit runs unchanged.
 | `--requires-php-extension` | `--requires-ext` |
 | `--log-events-verbose-text` | `--log-events-verbose` |
 | `--update-deprecations-baseline` | `--update-baseline` |
-| `--require-coverage-contribution` | `--require-coverage` || `--fail-on-direct-deprecation` | `--fail-on-direct` |
+| `--require-coverage-contribution` | `--require-coverage` |
+| `--fail-on-direct-deprecation` | `--fail-on-direct` |
 | `--fail-on-indirect-deprecation` | `--fail-on-indirect` |
-| `--fail-on-self-deprecation` | `--fail-on-self` || `--manual` | `manual`, the command spelling |
-| `crucible completion <shell>` | Prints the tab-completion script for `bash`, `zsh` or `fish` |
+| `--fail-on-self-deprecation` | `--fail-on-self` |
+| `--manual` | `manual`, the command spelling |
+
+---
+
 ## Exit-code policy
 
 By default only errors and failures fail the run. Each of these promotes something else:
@@ -539,16 +544,6 @@ something Crucible already does; nothing here is a second implementation.
 | `--no-fail-on-phpunit-warning` | Accepted, nothing to act on — see below |
 | `--display-phpunit-deprecations` | Accepted, nothing to act on — see below |
 | `--display-phpunit-notices` | Accepted, nothing to act on — see below |
-
-The three scopes are the attribution the issue collector already makes, and the same counts
-the deprecation budgets read: a trigger inside your own directories is **self**, one inside a
-dependency is **direct** when your code called it and **indirect** otherwise.
-
-The eight `phpunit`-prefixed options are the one group here that is accepted rather than
-implemented. In PHPUnit they concern issues *PHPUnit itself* raises about how a suite uses
-its API. Crucible raises none: there is no framework-internal issue channel to filter. They
-parse so an existing command line runs unchanged, and they are listed here rather than left
-for someone to discover they do nothing.
 | `--random-order` | `--order-by random` |
 | `--reverse-order` | `--order-by reverse` |
 | `--record-test-run-history` | `--cache-result` — the result cache *is* the per-test run history |
@@ -591,6 +586,16 @@ for someone to discover they do nothing.
 | `--use-baseline <file>` | Reads the deprecations baseline from `<file>` |
 | `--ignore-baseline` | Reads no deprecations baseline at all |
 
+The three scopes are the attribution the issue collector already makes, and the same counts
+the deprecation budgets read: a trigger inside your own directories is **self**, one inside a
+dependency is **direct** when your code called it and **indirect** otherwise.
+
+The eight `phpunit`-prefixed options are the one group here that is accepted rather than
+implemented. In PHPUnit they concern issues *PHPUnit itself* raises about how a suite uses
+its API. Crucible raises none: there is no framework-internal issue channel to filter. They
+parse so an existing command line runs unchanged, and they are listed here rather than left
+for someone to discover they do nothing.
+
 Passing a fail-on switch together with its do-not counterpart is an error rather than a
 precedence puzzle, and so is combining the two retry spellings.
 
@@ -617,8 +622,9 @@ baselined deprecations at capture and would otherwise disagree with the parent.
 `--diff-context` is run-wide display state on the differ, set before any test can render a
 failure, and it rides the worker manifest so a `--parallel` failure reads the same.
 
-`--no-configuration` leaves no configured suite, so there is nothing to discover: it exists
-to prove `crucible.php` is not being read, which is the only thing it can prove here, since
+`--no-configuration` leaves no configured suite: with no path there is nothing to discover, and a
+path runs on its own, with nothing `crucible.php` would have declared.
+
 The time budgets are the spec's: one second for `#[Small]`, ten for `#[Medium]`, sixty for
 `#[Large]`, and `--default-time-limit` for a test that declares no size. Crucible *measures*
 rather than interrupts — the spec aborts the test mid-flight with a `pcntl` alarm — so the
@@ -650,8 +656,8 @@ to ignore — every configured suite runs unless `--testsuite` or `--exclude-tes
 otherwise, and those are command-line, not configuration — so the switch is accepted as already
 satisfied rather than refused.
 
-Crucible takes no positional paths to run instead. `--check-version` is answered rather than
-performed — Crucible has no update channel and does not phone home.
+`--check-version` is answered rather than performed — Crucible has no update channel and does
+not phone home.
 
 ---
 
@@ -678,8 +684,8 @@ always asks before writing. `--revert` restores every file `--auto-fix` touched,
 | Code | Meaning |
 |---|---|
 | `0` | Everything the policy above counts as success |
-| `1` | Failures, errors, or anything a fail-on switch promoted |
-| `2` | The run could not proceed — a configuration error, no tests found, an unknown option, or a suite that could not be built (a `uses()` binding PHP refuses, say) |
+| `1` | Failures, anything a fail-on switch promoted, or no tests found |
+| `2` | A test errored, or the run could not proceed — a configuration error, an unknown option, a path that does not exist, or a suite that could not be built (a `uses()` binding PHP refuses, say) |
 
 ---
 
