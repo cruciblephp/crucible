@@ -8644,3 +8644,28 @@ three above, the signature and the method range.
 recorded. With the source reverted: 252 unrecorded. Probes 21, 22, 23 and 26 still pass.
 `tests/unit/Coverage/MethodShape.crucible.md`, 8 tests; with the source reverted, 7 fail and
 the eighth, the number rule, is the new class.
+
+### D-218: a timed-out command gate ends with everything it started
+
+`CommandGateRunner` says the run can never hang on a gate. At the deadline it sent the command
+SIGTERM and called `proc_close()`, and two things broke the promise. What the command started
+kept running: a 2-second timeout on `sh -c '(sleep 4; touch marker) & wait'` reported "timed
+out", and the marker appeared two seconds later. And `proc_close()` waits for the command to
+exit, so `sh -c 'trap "" TERM; sleep 6'` with a 1-second timeout gave its verdict after 6
+seconds; with `sleep 600`, after ten minutes.
+
+- **The tree, not the command.** At the deadline one `ps` listing gives every process below the
+  command. All of them get SIGTERM; after a one-second grace, SIGKILL; then `proc_close()`,
+  which now returns at once. Signals go through the `kill` utility, which is there wherever `ps`
+  is, since the posix extension is optional.
+- **Rejected: a process group of its own,** the shape Rust Crucible uses. PHP's `proc_open()`
+  cannot set one, a fork-and-exec could, and the group would then leave the terminal's
+  foreground: a gate reading the terminal stops on SIGTTIN, and the user's Ctrl-C reaches
+  Crucible and not the gate. The tree is read at the deadline instead, so spawning is unchanged.
+  What it cannot reach is a process whose parent exited before the deadline, reparented away
+  from the tree.
+- **Windows is unchanged:** `proc_terminate()`, with neither `ps` nor POSIX signals.
+
+✓ `tests/unit/Extension/GateTimeout.crucible.md`, 2 tests: the marker is never written, and the
+SIGTERM-ignoring gate's verdict comes in under 4 seconds (measured 2.1). With the runner
+reverted, both fail: the marker exists, and 6.04 seconds.
