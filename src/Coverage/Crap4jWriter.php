@@ -10,7 +10,8 @@ declare(strict_types=1);
 
 namespace LucianoPereira\Crucible\Coverage;
 
-use function date;
+use DateTimeImmutable;
+
 use function htmlspecialchars;
 use function ksort;
 use function round;
@@ -34,8 +35,9 @@ final readonly class Crap4jWriter
 
     /**
      * @param non-empty-string $root absolute project root
+     * @param ?DateTimeImmutable $at the run's instant, which `--reproducible` freezes; the wall clock when absent
      */
-    public function write(CoverageData $data, string $root): string
+    public function write(CoverageData $data, string $root, ?DateTimeImmutable $at = null): string
     {
         $lines = $data->lines;
 
@@ -84,7 +86,7 @@ final readonly class Crap4jWriter
         return sprintf(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<crap_result>\n  <project>%s</project>\n  <timestamp>%s</timestamp>\n  <stats>\n    <name>Method Crap Stats</name>\n    <methodCount>%d</methodCount>\n    <crapMethodCount>%d</crapMethodCount>\n    <crapLoad>%d</crapLoad>\n    <totalCrap>%s</totalCrap>\n    <crapMethodPercent>%s</crapMethodPercent>\n  </stats>\n  <methods>\n%s  </methods>\n</crap_result>\n",
             $this->escape($root),
-            date('Y-m-d H:i:s'),
+            ($at ?? new DateTimeImmutable())->format('Y-m-d H:i:s'),
             $methodCount,
             $crapCount,
             (int) round($totalLoad),

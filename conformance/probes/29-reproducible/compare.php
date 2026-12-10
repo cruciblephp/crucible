@@ -27,6 +27,10 @@ $temp   = \sys_get_temp_dir() . '/crucible-reproducible-' . \getmypid();
 
 @\mkdir($temp, 0o777, true);
 
+// The run reads this repository's configuration, whatever folder the
+// probe was started from.
+\chdir($root);
+
 /**
  * @param list<string> $extra
  *
@@ -38,12 +42,16 @@ function emit(string $binary, string $temp, string $tag, array $extra): array
         'json'   => $temp . '/' . $tag . '.json',
         'sarif'  => $temp . '/' . $tag . '.sarif',
         'clover' => $temp . '/' . $tag . '.clover',
+        'crap4j' => $temp . '/' . $tag . '.crap4j',
+        'xml'    => $temp . '/' . $tag . '-xml/index.xml',
     ];
 
     $command = \escapeshellarg(\PHP_BINARY) . ' -d xdebug.mode=coverage ' . \escapeshellarg($binary)
         . ' --filter ' . \escapeshellarg('testTheFlagIsOffUntilAskedFor')
         . ' --report ' . \escapeshellarg('json:' . $targets['json'] . ',sarif:' . $targets['sarif'])
         . ' --coverage-clover ' . \escapeshellarg($targets['clover'])
+        . ' --coverage-crap4j ' . \escapeshellarg($targets['crap4j'])
+        . ' --coverage-xml ' . \escapeshellarg(\dirname($targets['xml']))
         . ' ' . \implode(' ', \array_map('escapeshellarg', $extra))
         . ' > /dev/null 2>&1';
 
@@ -54,6 +62,11 @@ function emit(string $binary, string $temp, string $tag, array $extra): array
     foreach ($targets as $format => $path) {
         $out[$format] = \is_file($path) ? (string) \file_get_contents($path) : '';
     }
+
+    // Each test's duration in the coverage XML is a result, kept as
+    // JUnit keeps its own (D-138's third rule); what must not move is
+    // the build time beside it.
+    $out['xml'] = (string) \preg_replace('/(<test [^>]*) time="[^"]*"/', '$1', $out['xml']);
 
     return $out;
 }
@@ -92,6 +105,8 @@ foreach ($withA as $format => $contents) {
     echo 'OK        ', $format, " is byte-identical with the flag and varies without it\n";
 }
 
+\array_map('unlink', \glob($temp . '/*-xml/*') ?: []);
+\array_map('rmdir', \glob($temp . '/*-xml') ?: []);
 \array_map('unlink', \glob($temp . '/*') ?: []);
 @\rmdir($temp);
 

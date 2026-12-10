@@ -81,10 +81,10 @@ use const PHP_EOL;
 final readonly class PostRunReport
 {
     /**
-     * Reading `time()` here bypassed the Clock the rest of the engine
-     * already routes timestamps through, so two of the coverage writers
-     * could not be made reproducible however the run was configured.
-     * The abstraction existed; these were opted out of it.
+     * Every coverage writer that stamps a time takes it from this clock,
+     * the one `--reproducible` freezes. A writer that read the wall
+     * clock instead could not be made reproducible however the run was
+     * configured.
      */
     public function __construct(private Clock $clock = new SystemClock()) {}
 
@@ -299,7 +299,7 @@ final readonly class PostRunReport
         }
 
         if ($options->coverageCrap4j !== null) {
-            $this->writeCoverage('Crap4J', $options->coverageCrap4j, $workingDirectory, (new Crap4jWriter())->write($data, $workingDirectory->path));
+            $this->writeCoverage('Crap4J', $options->coverageCrap4j, $workingDirectory, (new Crap4jWriter())->write($data, $workingDirectory->path, $this->clock->now()));
         }
 
         if ($options->coverageXml !== null) {
@@ -309,6 +309,7 @@ final readonly class PostRunReport
                 $workingDirectory->absolute($options->coverageXml),
                 $collector->driverName(),
                 $tests,
+                $this->clock->now(),
             );
 
             printf('XML coverage written to %s/index.xml.' . PHP_EOL, $options->coverageXml);

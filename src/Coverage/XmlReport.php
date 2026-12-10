@@ -10,11 +10,11 @@ declare(strict_types=1);
 
 namespace LucianoPereira\Crucible\Coverage;
 
+use DateTimeImmutable;
 use LucianoPereira\Crucible\Version;
 
 use function basename;
 use function count;
-use function date;
 use function dirname;
 use function explode;
 use function file_get_contents;
@@ -100,8 +100,9 @@ final readonly class XmlReport
      * @param non-empty-string $driver
      * @param list<array{id: string, status: string, time: float, size?: string}> $tests
      *                                                                                   how each test ended, for the index's <tests>; empty when the caller has no run to describe
+     * @param ?DateTimeImmutable $at the run's instant, which `--reproducible` freezes; the wall clock when absent
      */
-    public function write(CoverageData $data, string $root, string $directory, string $driver, array $tests = []): void
+    public function write(CoverageData $data, string $root, string $directory, string $driver, array $tests = [], ?DateTimeImmutable $at = null): void
     {
         if (!is_dir($directory)) {
             mkdir($directory, 0o777, true);
@@ -154,7 +155,7 @@ final readonly class XmlReport
             . "    <driver name=\"%s\" version=\"%s\"/>\n"
             . "  </build>\n"
             . "  <project source=\"%s\">\n%s    <directory name=\"/\">\n%s%s    </directory>\n  </project>\n</phpunit>\n",
-            date('D M j G:i:s T Y'),
+            ($at ?? new DateTimeImmutable())->format('D M j G:i:s T Y'),
             Version::COMPATIBILITY_SERIES,
             Version::NUMBER,
             PHP_VERSION,
