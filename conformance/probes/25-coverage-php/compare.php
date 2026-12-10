@@ -17,14 +17,11 @@ declare(strict_types=1);
 
 require __DIR__ . '/probe.php';
 require __DIR__ . '/../20-cli-surface/probe.php';
+require __DIR__ . '/../../skips.php';
 
 $root = \dirname(__DIR__, 3);
 
-if (!\str_contains((string) \ini_get('xdebug.mode'), 'coverage')) {
-    echo "SKIPPED   xdebug is not in coverage mode — run with -d xdebug.mode=coverage\n";
-
-    exit(0);
-}
+\skip_without_coverage();
 
 $fixture = $root . '/conformance/fixtures/01-outcomes';
 $scratch = \sys_get_temp_dir() . '/crucible-coverage-php-' . \getmypid();

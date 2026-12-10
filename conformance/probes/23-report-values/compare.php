@@ -16,21 +16,12 @@ declare(strict_types=1);
 require __DIR__ . '/probe.php';
 require __DIR__ . '/../20-cli-surface/probe.php';
 require __DIR__ . '/../../drift.php';
+require __DIR__ . '/../../skips.php';
 
-$root    = \dirname(__DIR__, 3);
-$oracles = require $root . '/conformance/oracles-registry.php';
+$root = \dirname(__DIR__, 3);
 
-if (!\file_exists($root . '/' . $oracles['phpunit-main']['probe'])) {
-    echo "SKIPPED   the phpunit oracle is not installed: ", $oracles['phpunit-main']['install'], "\n";
-
-    exit(0);
-}
-
-if (!\str_contains((string) \ini_get('xdebug.mode'), 'coverage')) {
-    echo "SKIPPED   xdebug is not in coverage mode — run with -d xdebug.mode=coverage\n";
-
-    exit(0);
-}
+\skip_without_phpunit_oracle($root);
+\skip_without_coverage();
 
 /**
  * @return array<string, string> the facts a document reports, by label

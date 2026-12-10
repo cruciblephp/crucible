@@ -16,21 +16,12 @@ declare(strict_types=1);
 
 require __DIR__ . '/probe.php';
 require __DIR__ . '/../../drift.php';
+require __DIR__ . '/../../skips.php';
 
-$root    = \dirname(__DIR__, 3);
-$oracles = require $root . '/conformance/oracles-registry.php';
+$root = \dirname(__DIR__, 3);
 
-if (!\file_exists($root . '/' . $oracles['phpunit-main']['probe'])) {
-    echo "SKIPPED   the phpunit oracle is not installed: ", $oracles['phpunit-main']['install'], "\n";
-
-    exit(0);
-}
-
-if (\ini_get('xdebug.mode') === false || !\str_contains((string) \ini_get('xdebug.mode'), 'coverage')) {
-    echo "SKIPPED   xdebug is not in coverage mode — run with -d xdebug.mode=coverage\n";
-
-    exit(0);
-}
+\skip_without_phpunit_oracle($root);
+\skip_without_coverage();
 
 $fixture   = $root . '/conformance/fixtures/01-outcomes';
 $scratch   = \sys_get_temp_dir() . '/crucible-coverage-xml-' . \getmypid();
