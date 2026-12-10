@@ -11,14 +11,24 @@ declare(strict_types=1);
 namespace LucianoPereira\Crucible\Configuration;
 
 /**
- * A measured bug in an incumbent that Crucible does not reproduce by
- * default, and can be asked to reproduce by name.
+ * The name that restores one incumbent bug Crucible refuses to match.
  *
- * Where Crucible and an incumbent disagree, Crucible answers correctly
- * and records the divergence rather than copying the defect down as a
- * specification. That is the wrong default for exactly one audience: a
- * suite being ported that already asserts the quirk, where the loud
- * failure is noise rather than a finding.
+ * Three words, each with one meaning:
+ *
+ * - **A bug** is an incumbent giving a false answer, shown by evidence
+ *   from outside both engines: PHP itself, or the incumbent contradicting
+ *   itself. Crucible refuses to match a bug. It answers correctly by
+ *   default, because a copied defect becomes the specification and every
+ *   later reader has to guess whether it was meant.
+ * - **A quirk** is the case below that brings one bug back, for a suite
+ *   being ported that already asserts it, where the failure is noise
+ *   rather than a finding. Every case says which bug it restores and why
+ *   Crucible refuses to match it by default. A bug with no case would be
+ *   a correction nobody can opt out of: a fork, not a fix.
+ * - **Neither** is a difference that is not a false answer: an incumbent
+ *   narrower than Crucible, or spelling or ordering its output its own
+ *   way. Crucible matches it and keeps no case for it (DESIGN.md D-104,
+ *   D-105, D-110).
  *
  * Each is opted into **individually**, never as a mode. A single
  * "compatibility" switch becomes a bucket whose contents nobody can
@@ -53,6 +63,10 @@ enum Quirk: string
      * ✓ Re-measured on Pest 5.3.7 (2026-11-21): still present, so the
      * quirk stays. By default Crucible matches an interface as a type, in
      * the string form and the closure form alike. D-143.
+     *
+     * Why Crucible refuses to match: matched, `not->toThrow(Throwable::class)`
+     * passes after an exception was thrown, so a test that should fail
+     * goes green.
      */
     case ThrowInterfaceAsMessage = 'quirk_throw_interface_as_message';
 
