@@ -28,6 +28,8 @@ parameters:
         - conformance/process.php
         # The skips every comparison probe shares.
         - conformance/skips.php
+        # The commands and two-way drift the comparison probes share.
+        - conformance/compare.php
         # The canary (D-209); its canary/ is a fixture.
         - conformance/canary.php
         # The command-line snapshot harness; its projects/ are fixtures.

@@ -18,6 +18,7 @@ require __DIR__ . '/probe.php';
 require __DIR__ . '/../20-cli-surface/probe.php';
 require __DIR__ . '/../../drift.php';
 require __DIR__ . '/../../skips.php';
+require __DIR__ . '/../../compare.php';
 
 $root = \dirname(__DIR__, 3);
 
@@ -44,15 +45,7 @@ foreach (FORMATS as $format => $spec) {
     $oracleOut = $scratch . '/oracle-' . $format . '.xml';
     $ourOut    = $scratch . '/crucible-' . $format . '.xml';
 
-    $oracleCommand = ['php', '-d', 'xdebug.mode=coverage', $root . '/conformance/phpunit-oracle.php', $spec['option'], $oracleOut];
-    $ourCommand    = ['php', '-d', 'xdebug.mode=coverage', $root . '/crucible', '--configuration', $scratch . '/crucible.php', $spec['option'], $ourOut];
-
-    if ($spec['coverage']) {
-        $oracleCommand[] = '--coverage-filter';
-        $oracleCommand[] = $fixture . '/tests';
-    }
-
-    $oracleCommand[] = $fixture . '/tests';
+    [$oracleCommand, $ourCommand] = \format_commands($root, $scratch, $fixture, $spec, $oracleOut, $ourOut);
 
     \capture($oracleCommand, $scratch);
     \capture($ourCommand, $scratch);
@@ -77,17 +70,8 @@ foreach (FORMATS as $format => $spec) {
 
     \printf("%-11s %d of the oracle's %d shapes\n", $format, \count($shared), \count($oracle));
 
-    foreach ([
-        ['the oracle emits, Crucible does not', \array_values(\array_diff($oracle, $crucible)), ORACLE_ONLY[$format]],
-        ['Crucible emits, the oracle does not', \array_values(\array_diff($crucible, $oracle)), CRUCIBLE_ONLY[$format]],
-    ] as [$label, $found, $recorded]) {
-        $drift = \Drift::between($found, $recorded);
-
-        if (!$drift->clean()) {
-            $status = 1;
-        }
-
-        echo '  ', $label, ': ', $drift->report('shapes', 'a shape nobody explained'), "\n";
+    if (\drift_both_ways($oracle, $crucible, ORACLE_ONLY[$format], CRUCIBLE_ONLY[$format], 'shapes', 'a shape nobody explained', '  ') !== 0) {
+        $status = 1;
     }
 }
 

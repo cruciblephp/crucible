@@ -17,6 +17,7 @@ require __DIR__ . '/probe.php';
 require __DIR__ . '/../20-cli-surface/probe.php';
 require __DIR__ . '/../../drift.php';
 require __DIR__ . '/../../skips.php';
+require __DIR__ . '/../../compare.php';
 
 $root = \dirname(__DIR__, 3);
 
@@ -51,19 +52,4 @@ $shared = \array_values(\array_intersect($oracle, $crucible));
 
 \printf("shared messages: %d of the oracle's %d\n\n", \count($shared), \count($oracle));
 
-$status = 0;
-
-foreach ([
-    ['the oracle emits, Crucible does not', \array_values(\array_diff($oracle, $crucible)), ORACLE_ONLY],
-    ['Crucible emits, the oracle does not', \array_values(\array_diff($crucible, $oracle)), CRUCIBLE_ONLY],
-] as [$label, $found, $recorded]) {
-    $drift = \Drift::between($found, $recorded);
-
-    if (!$drift->clean()) {
-        $status = 1;
-    }
-
-    echo $label, ': ', $drift->report('messages', 'a message nobody explained'), "\n";
-}
-
-exit($status);
+exit(\drift_both_ways($oracle, $crucible, ORACLE_ONLY, CRUCIBLE_ONLY, 'messages', 'a message nobody explained'));

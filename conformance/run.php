@@ -46,22 +46,9 @@ require __DIR__ . '/process.php';
  */
 function oracle_outcomes(string $junitFile): array
 {
-    $xml = \simplexml_load_string((string) \file_get_contents($junitFile));
-
-    if ($xml === false) {
-        return [];
-    }
-
     $outcomes = [];
 
-    foreach ($xml->xpath('//testcase') ?: [] as $testcase) {
-        $name = (string) $testcase['name'];
-
-        \preg_match('/^(?<m>.+?)(?: with data set (?:"(?<n>.+)"|#(?<i>\d+)))?$/s', $name, $match);
-
-        $method  = $match['m'] ?? $name;
-        $dataset = ($match['n'] ?? '') !== '' ? $match['n'] : (($match['i'] ?? '') !== '' ? $match['i'] : '');
-
+    foreach (\oracle_testcases($junitFile) as [$testcase, $key]) {
         $outcome = 'pass';
 
         if (isset($testcase->failure)) {
@@ -73,10 +60,40 @@ function oracle_outcomes(string $junitFile): array
             $outcome = 'skip';
         }
 
-        $outcomes[\basename((string) $testcase['file'], '.php') . '::' . $method . '|' . $dataset] = $outcome;
+        $outcomes[\basename((string) $testcase['file'], '.php') . '::' . $key] = $outcome;
     }
 
     return $outcomes;
+}
+
+/**
+ * The oracle's JUnit testcases in document order, which is execution order,
+ * each with its key: the method, `|`, then the data set's name or index.
+ *
+ * @return list<array{\SimpleXMLElement, string}>
+ */
+function oracle_testcases(string $junitFile): array
+{
+    $xml = \simplexml_load_string((string) \file_get_contents($junitFile));
+
+    if ($xml === false) {
+        return [];
+    }
+
+    $testcases = [];
+
+    foreach ($xml->xpath('//testcase') ?: [] as $testcase) {
+        $name = (string) $testcase['name'];
+
+        \preg_match('/^(?<m>.+?)(?: with data set (?:"(?<n>.+)"|#(?<i>\d+)))?$/s', $name, $match);
+
+        $method  = $match['m'] ?? $name;
+        $dataset = ($match['n'] ?? '') !== '' ? $match['n'] : (($match['i'] ?? '') !== '' ? $match['i'] : '');
+
+        $testcases[] = [$testcase, $method . '|' . $dataset];
+    }
+
+    return $testcases;
 }
 
 /**
@@ -188,26 +205,7 @@ function crucible_summary(string $eventsFile): array
  */
 function oracle_sequence(string $junitFile): array
 {
-    $xml = \simplexml_load_string((string) \file_get_contents($junitFile));
-
-    if ($xml === false) {
-        return [];
-    }
-
-    $sequence = [];
-
-    foreach ($xml->xpath('//testcase') ?: [] as $testcase) {
-        $name = (string) $testcase['name'];
-
-        \preg_match('/^(?<m>.+?)(?: with data set (?:"(?<n>.+)"|#(?<i>\d+)))?$/s', $name, $match);
-
-        $method  = $match['m'] ?? $name;
-        $dataset = ($match['n'] ?? '') !== '' ? $match['n'] : (($match['i'] ?? '') !== '' ? $match['i'] : '');
-
-        $sequence[] = $method . '|' . $dataset;
-    }
-
-    return $sequence;
+    return \array_column(\oracle_testcases($junitFile), 1);
 }
 
 /**
