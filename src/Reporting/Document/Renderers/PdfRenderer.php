@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace LucianoPereira\Crucible\Reporting\Document\Renderers;
 
+use Closure;
 use DateTimeImmutable;
 use LucianoPereira\Crucible\Event\TestFinished;
 use LucianoPereira\Crucible\Reporting\Document\Block;
@@ -281,33 +282,40 @@ final class PdfRenderer
             : $this->pdf->line(PdfPrimitives::HELVETICA, 10.5, $this->runText($paragraph->runs));
     }
 
-    /**
-     * Fit-to-width unless the block narrows it; height always follows
-     * the JPEG's own aspect ratio, never distorted.
-     */
+    /** The JPEG's own aspect ratio sets its height. */
     private function image(Image $image): void
     {
-        $width                          = $image->width ?? $this->WIDTH() - 2 * PdfPrimitives::MARGIN;
-        [$naturalWidth, $naturalHeight] = $this->pdf->imageSize($image->jpegBytes);
-        $height                         = $naturalHeight * ($width / $naturalWidth);
+        $this->figure(
+            $image->width,
+            $this->pdf->imageSize($image->jpegBytes),
+            fn(float $x, float $y, float $width, float $height) => $this->pdf->image($image->jpegBytes, $x, $y, $width, $height),
+        );
+    }
 
-        $this->pdf->ensure($height);
-        $this->pdf->image($image->jpegBytes, PdfPrimitives::MARGIN, $this->pdf->y - $height, $width, $height);
-        $this->pdf->y -= $height + 8.0;
+    /** The SVG's own viewBox aspect ratio sets its height. */
+    private function svg(Svg $svg): void
+    {
+        $this->figure(
+            $svg->width,
+            $this->pdf->svgSize($svg->markup),
+            fn(float $x, float $y, float $width, float $height) => $this->pdf->svg($svg->markup, $x, $y, $width, $height),
+        );
     }
 
     /**
-     * Fit-to-width unless the block narrows it; height always follows
-     * the SVG's own viewBox aspect ratio, never distorted.
+     * Places a figure at the content width unless `$width` narrows it; its
+     * height always follows its natural aspect ratio, never distorted.
+     *
+     * @param array{int|float, int|float}             $natural width, then height
+     * @param Closure(float, float, float, float): void $draw    at x, y, width, height
      */
-    private function svg(Svg $svg): void
+    private function figure(?float $width, array $natural, Closure $draw): void
     {
-        $width                          = $svg->width ?? $this->WIDTH() - 2 * PdfPrimitives::MARGIN;
-        [$naturalWidth, $naturalHeight] = $this->pdf->svgSize($svg->markup);
-        $height                         = $naturalHeight * ($width / $naturalWidth);
+        $width ??= $this->WIDTH() - 2 * PdfPrimitives::MARGIN;
+        $height = $natural[1] * ($width / $natural[0]);
 
         $this->pdf->ensure($height);
-        $this->pdf->svg($svg->markup, PdfPrimitives::MARGIN, $this->pdf->y - $height, $width, $height);
+        $draw(PdfPrimitives::MARGIN, $this->pdf->y - $height, $width, $height);
         $this->pdf->y -= $height + 8.0;
     }
 

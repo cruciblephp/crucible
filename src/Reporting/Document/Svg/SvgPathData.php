@@ -149,30 +149,17 @@ final class SvgPathData
                     break;
 
                 case 'C':
-                    self::requireArgument($tokens, $pos, $count, $command);
-
-                    while ($pos < $count && !self::isCommandLetter($tokens[$pos])) {
-                        [$x1, $y1, $pos] = self::readPoint($tokens, $pos, $isRelative, $currentX, $currentY);
-                        [$x2, $y2, $pos] = self::readPoint($tokens, $pos, $isRelative, $currentX, $currentY);
-                        [$x, $y, $pos]   = self::readPoint($tokens, $pos, $isRelative, $currentX, $currentY);
-
-                        $segments[]       = ['c', $x1, $y1, $x2, $y2, $x, $y];
-                        $prevCubicControl = [$x2, $y2];
-                        $currentX         = $x;
-                        $currentY         = $y;
-                    }
-
-                    break;
-
                 case 'S':
                     self::requireArgument($tokens, $pos, $count, $command);
 
                     while ($pos < $count && !self::isCommandLetter($tokens[$pos])) {
+                        // S states no first control point: it is the last
+                        // one reflected through the current point.
+                        [$x1, $y1, $pos] = $upper === 'C'
+                            ? self::readPoint($tokens, $pos, $isRelative, $currentX, $currentY)
+                            : [...self::reflect($prevCubicControl, $currentX, $currentY), $pos];
                         [$x2, $y2, $pos] = self::readPoint($tokens, $pos, $isRelative, $currentX, $currentY);
                         [$x, $y, $pos]   = self::readPoint($tokens, $pos, $isRelative, $currentX, $currentY);
-
-                        $x1 = $prevCubicControl !== null ? 2 * $currentX - $prevCubicControl[0] : $currentX;
-                        $y1 = $prevCubicControl !== null ? 2 * $currentY - $prevCubicControl[1] : $currentY;
 
                         $segments[]       = ['c', $x1, $y1, $x2, $y2, $x, $y];
                         $prevCubicControl = [$x2, $y2];
@@ -183,28 +170,16 @@ final class SvgPathData
                     break;
 
                 case 'Q':
-                    self::requireArgument($tokens, $pos, $count, $command);
-
-                    while ($pos < $count && !self::isCommandLetter($tokens[$pos])) {
-                        [$qx, $qy, $pos] = self::readPoint($tokens, $pos, $isRelative, $currentX, $currentY);
-                        [$x, $y, $pos]   = self::readPoint($tokens, $pos, $isRelative, $currentX, $currentY);
-
-                        $segments[]      = self::quadToCubic($currentX, $currentY, $qx, $qy, $x, $y);
-                        $prevQuadControl = [$qx, $qy];
-                        $currentX        = $x;
-                        $currentY        = $y;
-                    }
-
-                    break;
-
                 case 'T':
                     self::requireArgument($tokens, $pos, $count, $command);
 
                     while ($pos < $count && !self::isCommandLetter($tokens[$pos])) {
+                        // T states no control point: it is the last one
+                        // reflected through the current point.
+                        [$qx, $qy, $pos] = $upper === 'Q'
+                            ? self::readPoint($tokens, $pos, $isRelative, $currentX, $currentY)
+                            : [...self::reflect($prevQuadControl, $currentX, $currentY), $pos];
                         [$x, $y, $pos] = self::readPoint($tokens, $pos, $isRelative, $currentX, $currentY);
-
-                        $qx = $prevQuadControl !== null ? 2 * $currentX - $prevQuadControl[0] : $currentX;
-                        $qy = $prevQuadControl !== null ? 2 * $currentY - $prevQuadControl[1] : $currentY;
 
                         $segments[]      = self::quadToCubic($currentX, $currentY, $qx, $qy, $x, $y);
                         $prevQuadControl = [$qx, $qy];
@@ -418,6 +393,21 @@ final class SvgPathData
             $x1,
             $y1,
         ];
+    }
+
+    /**
+     * The control point an S or T implies: the previous curve's last
+     * control point reflected through the current point, or the current
+     * point itself when the previous command was no matching curve.
+     *
+     * @param array{float, float}|null $control
+     * @return array{float, float}
+     */
+    private static function reflect(?array $control, float $currentX, float $currentY): array
+    {
+        return $control === null
+            ? [$currentX, $currentY]
+            : [2 * $currentX - $control[0], 2 * $currentY - $control[1]];
     }
 
     /**

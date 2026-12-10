@@ -59,8 +59,10 @@ final class PdfPrimitives
     /**
      * Helvetica glyph widths for characters 32–126, in thousandths of
      * the em — the published AFM metrics; base-14 fonts ship no
-     * widths of their own.
+     * widths of their own. Each font's table is its own metrics: phpcpd
+     * reads the two tables' rows as one copy, so they are marked, not folded.
      */
+    // phpcpd-ignore-start
     private const array HELVETICA_WIDTHS = [
         278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
         556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
@@ -78,6 +80,7 @@ final class PdfPrimitives
         333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611,
         611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584,
     ];
+    // phpcpd-ignore-end
 
     /** @var list<string> finished pages' content streams */
     public array $pages = [];

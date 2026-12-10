@@ -13,25 +13,17 @@ namespace LucianoPereira\Crucible\Assert\Constraint;
 use Override;
 
 use function is_readable;
-use function is_string;
-use function sprintf;
 
-final class IsReadable extends Constraint
+final class IsReadable extends PathConstraint
 {
-    #[Override]
-    public function matches(mixed $other): bool
-    {
-        return is_string($other) && is_readable($other);
-    }
-
     public function toString(): string
     {
         return 'is readable';
     }
 
     #[Override]
-    protected function failureDescription(mixed $other): string
+    protected function holds(string $path): bool
     {
-        return sprintf('Failed asserting that "%s" %s.', is_string($other) ? $other : '', $this->toString());
+        return is_readable($path);
     }
 }

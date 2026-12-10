@@ -13,25 +13,23 @@ namespace LucianoPereira\Crucible\Assert\Constraint;
 use Override;
 
 use function is_file;
-use function is_string;
-use function sprintf;
 
-final class FileExists extends Constraint
+final class FileExists extends PathConstraint
 {
-    #[Override]
-    public function matches(mixed $other): bool
-    {
-        return is_string($other) && is_file($other);
-    }
-
     public function toString(): string
     {
         return 'exists';
     }
 
     #[Override]
-    protected function failureDescription(mixed $other): string
+    protected function holds(string $path): bool
     {
-        return sprintf('Failed asserting that file "%s" %s.', is_string($other) ? $other : '', $this->toString());
+        return is_file($path);
+    }
+
+    #[Override]
+    protected function noun(): string
+    {
+        return 'file';
     }
 }

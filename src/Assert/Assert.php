@@ -455,6 +455,12 @@ abstract class Assert
         self::assertThat($actual, new MatchesShape($shape), $message);
     }
 
+    // PHPUnit's assertion names, one public method each, each a single
+    // delegation to assertThat() with its own constraint and narrowing:
+    // phpcpd reads the run of one-liners as copies, so the sections from
+    // here to the containsOnly family are marked rather than folded.
+    // phpcpd-ignore-start
+
     // --- Strings -------------------------------------------------------------
 
     public static function assertStringContainsString(string $needle, string $haystack, string $message = ''): void
@@ -820,6 +826,8 @@ abstract class Assert
     {
         self::assertThat($actual, new LogicalNot(new IsType(ValueType::String)), $message);
     }
+
+    // phpcpd-ignore-end
 
     // --- assertContainsOnly*() family ------------------------------------------------
 
@@ -1195,11 +1203,7 @@ abstract class Assert
      */
     public static function assertArrayIsEqualToArrayIgnoringListOfKeys(array $expected, array $actual, array $keysToBeIgnored, string $message = ''): void
     {
-        self::assertThat(
-            self::withoutKeys($actual, $keysToBeIgnored),
-            new ArrayComparison(self::withoutKeys($expected, $keysToBeIgnored), strict: false, ignoreKeys: false, ignoreOrder: false),
-            $message,
-        );
+        self::assertKeyScoped(self::withoutKeys(...), $expected, $actual, $keysToBeIgnored, false, $message);
     }
 
     /**
@@ -1209,11 +1213,7 @@ abstract class Assert
      */
     public static function assertArrayIsIdenticalToArrayIgnoringListOfKeys(array $expected, array $actual, array $keysToBeIgnored, string $message = ''): void
     {
-        self::assertThat(
-            self::withoutKeys($actual, $keysToBeIgnored),
-            new ArrayComparison(self::withoutKeys($expected, $keysToBeIgnored), strict: true, ignoreKeys: false, ignoreOrder: false),
-            $message,
-        );
+        self::assertKeyScoped(self::withoutKeys(...), $expected, $actual, $keysToBeIgnored, true, $message);
     }
 
     /**
@@ -1223,11 +1223,7 @@ abstract class Assert
      */
     public static function assertArrayIsEqualToArrayOnlyConsideringListOfKeys(array $expected, array $actual, array $keysToBeConsidered, string $message = ''): void
     {
-        self::assertThat(
-            self::onlyKeys($actual, $keysToBeConsidered),
-            new ArrayComparison(self::onlyKeys($expected, $keysToBeConsidered), strict: false, ignoreKeys: false, ignoreOrder: false),
-            $message,
-        );
+        self::assertKeyScoped(self::onlyKeys(...), $expected, $actual, $keysToBeConsidered, false, $message);
     }
 
     /**
@@ -1237,9 +1233,23 @@ abstract class Assert
      */
     public static function assertArrayIsIdenticalToArrayOnlyConsideringListOfKeys(array $expected, array $actual, array $keysToBeConsidered, string $message = ''): void
     {
+        self::assertKeyScoped(self::onlyKeys(...), $expected, $actual, $keysToBeConsidered, true, $message);
+    }
+
+    /**
+     * Compares the two arrays after `$scope` keeps or drops the listed keys
+     * on both sides, by equality or, when `$strict`, identity.
+     *
+     * @param Closure(array<array-key, mixed>, list<array-key>): array<array-key, mixed> $scope
+     * @param array<array-key, mixed>                                                    $expected
+     * @param array<array-key, mixed>                                                    $actual
+     * @param list<array-key>                                                            $keys
+     */
+    private static function assertKeyScoped(Closure $scope, array $expected, array $actual, array $keys, bool $strict, string $message): void
+    {
         self::assertThat(
-            self::onlyKeys($actual, $keysToBeConsidered),
-            new ArrayComparison(self::onlyKeys($expected, $keysToBeConsidered), strict: true, ignoreKeys: false, ignoreOrder: false),
+            $scope($actual, $keys),
+            new ArrayComparison($scope($expected, $keys), strict: $strict, ignoreKeys: false, ignoreOrder: false),
             $message,
         );
     }
@@ -1278,6 +1288,10 @@ abstract class Assert
         return $kept;
     }
 
+
+    // From here to the internals, PHPUnit's assertion names again, each a
+    // single delegation: marked, as the strings to types sections are.
+    // phpcpd-ignore-start
 
     // --- XML document equality ---------------------------------------------------------
     //
@@ -1607,6 +1621,8 @@ abstract class Assert
         self::assertDirectoryExists($directory, $message);
         self::assertIsNotWritable($directory, $message);
     }
+
+    // phpcpd-ignore-end
 
     // --- Internals ------------------------------------------------------------------------------------------
 

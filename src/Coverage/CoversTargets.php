@@ -63,41 +63,10 @@ final readonly class CoversTargets
     public static function from(MetadataCollection $metadata): self
     {
         $covered = [];
-        $allowed = [];
-
-        foreach ($metadata->ofType(CoversClass::class) as $covers) {
-            self::addType($covered, $covers->className);
-        }
-
-        foreach ($metadata->ofType(CoversTrait::class) as $covers) {
-            self::addType($covered, $covers->traitName);
-        }
-
-        foreach ($metadata->ofType(CoversMethod::class) as $covers) {
-            self::addMethod($covered, $covers->className, $covers->methodName);
-        }
-
-        foreach ($metadata->ofType(CoversFunction::class) as $covers) {
-            self::addFunction($covered, $covers->functionName);
-        }
+        self::addAll($covered, $metadata, CoversClass::class, CoversTrait::class, CoversMethod::class, CoversFunction::class);
 
         $allowed = $covered;
-
-        foreach ($metadata->ofType(UsesClass::class) as $uses) {
-            self::addType($allowed, $uses->className);
-        }
-
-        foreach ($metadata->ofType(UsesTrait::class) as $uses) {
-            self::addType($allowed, $uses->traitName);
-        }
-
-        foreach ($metadata->ofType(UsesMethod::class) as $uses) {
-            self::addMethod($allowed, $uses->className, $uses->methodName);
-        }
-
-        foreach ($metadata->ofType(UsesFunction::class) as $uses) {
-            self::addFunction($allowed, $uses->functionName);
-        }
+        self::addAll($allowed, $metadata, UsesClass::class, UsesTrait::class, UsesMethod::class, UsesFunction::class);
 
         $coversNothing = $metadata->has(CoversNothing::class);
 
@@ -228,6 +197,35 @@ final readonly class CoversTargets
             return class_exists($name) || trait_exists($name) || interface_exists($name);
         } catch (Throwable) {
             return false;
+        }
+    }
+
+    /**
+     * Adds the ranges one family of attributes names, Covers* or Uses*:
+     * its class, trait, method and function targets.
+     *
+     * @param list<array{string, int, int}>             $target
+     * @param class-string<CoversClass|UsesClass>       $classes
+     * @param class-string<CoversTrait|UsesTrait>       $traits
+     * @param class-string<CoversMethod|UsesMethod>     $methods
+     * @param class-string<CoversFunction|UsesFunction> $functions
+     */
+    private static function addAll(array &$target, MetadataCollection $metadata, string $classes, string $traits, string $methods, string $functions): void
+    {
+        foreach ($metadata->ofType($classes) as $attribute) {
+            self::addType($target, $attribute->className);
+        }
+
+        foreach ($metadata->ofType($traits) as $attribute) {
+            self::addType($target, $attribute->traitName);
+        }
+
+        foreach ($metadata->ofType($methods) as $attribute) {
+            self::addMethod($target, $attribute->className, $attribute->methodName);
+        }
+
+        foreach ($metadata->ofType($functions) as $attribute) {
+            self::addFunction($target, $attribute->functionName);
         }
     }
 

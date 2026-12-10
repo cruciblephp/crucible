@@ -13,25 +13,23 @@ namespace LucianoPereira\Crucible\Assert\Constraint;
 use Override;
 
 use function is_dir;
-use function is_string;
-use function sprintf;
 
-final class DirectoryExists extends Constraint
+final class DirectoryExists extends PathConstraint
 {
-    #[Override]
-    public function matches(mixed $other): bool
-    {
-        return is_string($other) && is_dir($other);
-    }
-
     public function toString(): string
     {
         return 'exists';
     }
 
     #[Override]
-    protected function failureDescription(mixed $other): string
+    protected function holds(string $path): bool
     {
-        return sprintf('Failed asserting that directory "%s" %s.', is_string($other) ? $other : '', $this->toString());
+        return is_dir($path);
+    }
+
+    #[Override]
+    protected function noun(): string
+    {
+        return 'directory';
     }
 }

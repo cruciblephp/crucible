@@ -10,12 +10,8 @@ declare(strict_types=1);
 
 namespace LucianoPereira\Crucible\Assert\Constraint;
 
-use LucianoPereira\Crucible\Assert\ComparisonFailure;
-use LucianoPereira\Crucible\Assert\Differ;
-use LucianoPereira\Crucible\Assert\Exporter;
 use Override;
 
-use function is_string;
 use function preg_replace;
 use function trim;
 
@@ -28,37 +24,17 @@ use function trim;
  * assertion still distinguishes two words from one. Tabs, newlines and
  * CRLF all reduce to the same single space.
  */
-final class StringEqualsStringIgnoringWhitespace extends Constraint
+final class StringEqualsStringIgnoringWhitespace extends NormalizedStringEquality
 {
-    public function __construct(
-        private readonly string $expected,
-    ) {}
-
     #[Override]
-    public function matches(mixed $other): bool
-    {
-        return is_string($other) && self::normalize($other) === self::normalize($this->expected);
-    }
-
-    public function toString(): string
-    {
-        return 'is equal to "' . self::normalize($this->expected) . '" ignoring whitespace';
-    }
-
-    protected function comparison(mixed $other): ?ComparisonFailure
-    {
-        if (!is_string($other)) {
-            return null;
-        }
-
-        $expected = Exporter::export(self::normalize($this->expected));
-        $actual   = Exporter::export(self::normalize($other));
-
-        return new ComparisonFailure($expected, $actual, Differ::diff($expected, $actual));
-    }
-
     public static function normalize(string $string): string
     {
         return trim((string) preg_replace('/\s+/', ' ', $string));
+    }
+
+    #[Override]
+    protected function ignoring(): string
+    {
+        return 'whitespace';
     }
 }

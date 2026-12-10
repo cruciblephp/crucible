@@ -12,26 +12,18 @@ namespace LucianoPereira\Crucible\Assert\Constraint;
 
 use Override;
 
-use function is_string;
 use function is_writable;
-use function sprintf;
 
-final class IsWritable extends Constraint
+final class IsWritable extends PathConstraint
 {
-    #[Override]
-    public function matches(mixed $other): bool
-    {
-        return is_string($other) && is_writable($other);
-    }
-
     public function toString(): string
     {
         return 'is writable';
     }
 
     #[Override]
-    protected function failureDescription(mixed $other): string
+    protected function holds(string $path): bool
     {
-        return sprintf('Failed asserting that "%s" %s.', is_string($other) ? $other : '', $this->toString());
+        return is_writable($path);
     }
 }
