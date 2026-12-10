@@ -165,17 +165,24 @@ const COVERED = [
 // phpcpd-ignore-end
 
 /**
- * The backlog, now empty: every option the oracle offers is accepted.
- * Kept rather than deleted, because the check below runs in both
- * directions — a newly refused option lands here as unrecorded drift,
- * and this is where its verdict would go.
+ * The backlog: options the oracle offers that Crucible's parser refuses,
+ * each with its verdict. The check below runs in both directions — a
+ * newly refused option lands here as unrecorded drift, and this is where
+ * its verdict goes.
  *
  * alias    the capability ships; only this spelling is missing
  * wiring   the machinery ships; a target, negation, or resolution is missing
  * new      needs machinery Crucible does not have
  * declined the design record assessed the capability and chose against it
+ *
+ * Each entry below that asks for new behavior needs its D-xxx before code.
  */
-const LEDGER = [];
+const LEDGER = [
+    '--timeout'                 => ['wiring', 'a wall-clock deadline for the whole run; the halt ships (--stop-on-*), as do the run clock and, under --parallel, the watchdog that kills a silent unit — only the run-wide deadline that triggers the halt is missing'],
+    '--coverage-jsonl'          => ['wiring', 'a directory of line-delimited coverage records; the lines, per-test lines and branches it needs are in CoverageData — only the document writer is missing'],
+    '--cache-test-index'        => ['new', 'an index of what each test file declares, kept across runs to skip loading files a selection cannot reach; Crucible keeps no such index (spec/cache-formats.md), and discovery time is to be measured before one is worth adding'],
+    '--do-not-cache-test-index' => ['new', 'the off half of --cache-test-index'],
+];
 
 \require_oracle();
 
