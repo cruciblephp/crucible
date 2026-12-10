@@ -8571,3 +8571,22 @@ disagreed. After: 0.
 
 ✓ `tests/unit/Dialect/Contains.crucible.md`, 7 tests; with the source change reverted, 5 fail,
 each on its own row group.
+
+### D-216: Crap4J and the coverage XML take their time from the run's clock
+
+HELP's reproducible section says the coverage writers fall back to the Unix epoch under
+`--reproducible`. Clover and Cobertura did. Crap4J's `<timestamp>` and the coverage XML's
+`<build time>` read the wall clock, so two runs of the same code wrote two documents: 09:38:07
+and 09:38:09 in a measured pair. Probe 29 compared JSON, SARIF and Clover, so it never asked.
+
+- **Both writers take the instant as an argument.** `PostRunReport` hands them its clock's
+  `now()`, the clock that already stamps Clover and Cobertura. Called without one, as a unit
+  test calls them, they read the wall clock as before.
+- **A test's duration in the coverage XML stays real.** It is a result, as JUnit's `time` is
+  (D-138's third rule), and the incumbent writes the measured value. Probe 29 removes the
+  `time` attribute of each `<test>` before comparing, and nothing else.
+
+✓ Probe 29 now writes Crap4J and the coverage XML beside the other three and compares them
+byte for byte, with the without-the-flag control. With the writers reverted: `DRIFT` for both.
+With them: five `OK`. The probe now runs from the repository root wherever it was started,
+since every other folder made it compare nothing.
