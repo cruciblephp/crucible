@@ -37,7 +37,6 @@ use LucianoPereira\Crucible\Event\IssueKind;
 use LucianoPereira\Crucible\Event\Outcome;
 use LucianoPereira\Crucible\Event\OutputChannel;
 use LucianoPereira\Crucible\Event\RunFinished;
-use LucianoPereira\Crucible\Event\RunStarted;
 use LucianoPereira\Crucible\Event\RunSummary;
 use LucianoPereira\Crucible\Event\TestFinished;
 use LucianoPereira\Crucible\Event\TestOutputWritten;
@@ -60,7 +59,6 @@ use Throwable;
 
 use function array_map;
 use function array_reverse;
-use function count;
 use function hrtime;
 use function implode;
 use function in_array;
@@ -115,18 +113,9 @@ final readonly class TestRunner
     public function run(array $groups, ?callable $afterTests = null, ?callable $beforeTests = null): RunSummary
     {
         $started = hrtime(true);
+        $planned = RunOpening::open($this->emitter, $groups, $beforeTests, $started);
 
-        $planned = 0;
-
-        foreach ($groups as $group) {
-            $planned += count($group->tests);
-        }
-
-        $this->emitter->emit(new RunStarted(tests: $planned));
-
-        if ($beforeTests !== null && $beforeTests()) {
-            $this->emitter->emit(new RunFinished(new RunSummary(), (hrtime(true) - $started) / 1e9, false));
-
+        if ($planned === null) {
             return new RunSummary();
         }
 

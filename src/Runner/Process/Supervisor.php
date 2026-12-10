@@ -21,13 +21,13 @@ use LucianoPereira\Crucible\Event\Failure;
 use LucianoPereira\Crucible\Event\IssueKind;
 use LucianoPereira\Crucible\Event\Outcome;
 use LucianoPereira\Crucible\Event\RunFinished;
-use LucianoPereira\Crucible\Event\RunStarted;
 use LucianoPereira\Crucible\Event\RunSummary;
 use LucianoPereira\Crucible\Event\TestFinished;
 use LucianoPereira\Crucible\Event\TestStarted;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use LucianoPereira\Crucible\Isolation\GlobalStateExport;
 use LucianoPereira\Crucible\Runner\ResultCache;
+use LucianoPereira\Crucible\Runner\RunOpening;
 use LucianoPereira\Crucible\Runner\StopOn;
 use LucianoPereira\Crucible\Runner\TestRunner;
 use LucianoPereira\Crucible\Runner\TimingOverhead;
@@ -231,21 +231,9 @@ final class Supervisor
     public function run(array $groups, ?callable $afterTests = null, ?callable $beforeTests = null): RunSummary
     {
         $started = hrtime(true);
+        $planned = RunOpening::open($this->emitter, $groups, $beforeTests, $started);
 
-        $planned = 0;
-
-        foreach ($groups as $group) {
-            $planned += count($group->tests);
-        }
-
-        // Same plan size the sequential runner announces: a reader
-        // showing progress against a total must not lose it because the
-        // run happened to be parallel.
-        $this->emitter->emit(new RunStarted(tests: $planned));
-
-        if ($beforeTests !== null && $beforeTests()) {
-            $this->emitter->emit(new RunFinished(new RunSummary(), (hrtime(true) - $started) / 1e9, false));
-
+        if ($planned === null) {
             return new RunSummary();
         }
 

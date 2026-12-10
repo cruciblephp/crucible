@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace LucianoPereira\Crucible\Snapshot;
 
 use LucianoPereira\Crucible\Filesystem\AtomicFile;
+use LucianoPereira\Crucible\Source\CallSpan;
 use PhpToken;
 
 use function array_map;
@@ -25,7 +26,6 @@ use function trim;
 use function usort;
 
 use const T_STRING;
-use const T_WHITESPACE;
 
 /**
  * The inline-snapshot rewrite engine (D-076): the expected value lives
@@ -146,54 +146,15 @@ final class InlineSnapshotWriter
             return $source;
         }
 
-        // The opening paren must follow the name across only whitespace.
-        $open = null;
+        $span = CallSpan::at($tokens, $count, $name);
 
-        for ($next = $name + 1; $next < $count; $next++) {
-            if ($tokens[$next]->text === '(') {
-                $open = $next;
-
-                break;
-            }
-
-            if (!$tokens[$next]->is(T_WHITESPACE)) {
-                break;
-            }
-        }
-
-        if ($open === null) {
+        if ($span === null) {
             return $source;
         }
 
-        // Match the closing paren, tracking nesting, and record every
-        // top-level comma (heredocs and strings are single tokens, so
-        // their contents cannot mislead the depth count).
-        $depth  = 0;
-        $close  = null;
-        $commas = [];
-
-        for ($scan = $open; $scan < $count; $scan++) {
-            $text = $tokens[$scan]->text;
-
-            if ($text === '(' || $text === '[') {
-                $depth++;
-            } elseif ($text === ')' || $text === ']') {
-                $depth--;
-
-                if ($depth === 0) {
-                    $close = $scan;
-
-                    break;
-                }
-            } elseif ($text === ',' && $depth === 1) {
-                $commas[] = $scan;
-            }
-        }
-
-        if ($close === null) {
-            return $source;
-        }
-
+        $open    = $span->open;
+        $close   = $span->close;
+        $commas  = $span->commas;
         $literal = self::literal($exported);
 
         // Where the snapshot argument goes: replace the whole span when

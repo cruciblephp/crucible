@@ -18,10 +18,13 @@ use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PHPStan\Analyser\Scope;
+use PHPStan\Type\ClosureType;
+use PHPStan\Type\MixedType;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 
 use function in_array;
+use function sprintf;
 
 /**
  * The one place that recovers a property's per-position value types
@@ -71,6 +74,33 @@ final readonly class PropertyGenerators
     public static function fromPropertyCall(FuncCall $call, Scope $scope): ?array
     {
         return self::generatorTypes($call->getArgs(), $scope, skip: 1);
+    }
+
+    /**
+     * The closure a property takes: one parameter per generator, typed by
+     * its T. It may assert, return false to falsify, or return anything
+     * else to pass, so mixed is its honest return type.
+     *
+     * @param ?list<Type> $types
+     */
+    public static function closure(?array $types): ?ClosureType
+    {
+        if ($types === null) {
+            return null;
+        }
+
+        $parameters = [];
+
+        foreach ($types as $index => $type) {
+            $parameters[] = new MagicChainParameter(
+                sprintf('value%d', $index + 1),
+                $type,
+                variadic: false,
+                optional: false,
+            );
+        }
+
+        return new ClosureType($parameters, new MixedType(), false);
     }
 
     /**

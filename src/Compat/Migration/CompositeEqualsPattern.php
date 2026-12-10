@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace LucianoPereira\Crucible\Compat\Migration;
 
+use LucianoPereira\Crucible\Source\CallSpan;
 use PhpToken;
 
 use function count;
@@ -149,64 +150,20 @@ final readonly class CompositeEqualsPattern
      */
     private static function readTwoArgCall(array $tokens, int $count, int $name): ?array
     {
-        $open = null;
+        $span = CallSpan::at($tokens, $count, $name);
 
-        for ($i = $name + 1; $i < $count; $i++) {
-            if ($tokens[$i]->text === '(') {
-                $open = $i;
-
-                break;
-            }
-
-            if (!$tokens[$i]->is(T_WHITESPACE)) {
-                return null;
-            }
-        }
-
-        if ($open === null) {
+        if ($span === null || count($span->commas) !== 1) {
             return null;
         }
 
-        $depth  = 0;
-        $close  = null;
-        $commas = [];
-
-        for ($scan = $open; $scan < $count; $scan++) {
-            $text = $tokens[$scan]->text;
-
-            if ($text === '(' || $text === '[') {
-                $depth++;
-            } elseif ($text === ')' || $text === ']') {
-                $depth--;
-
-                if ($depth === 0) {
-                    $close = $scan;
-
-                    break;
-                }
-            } elseif ($text === ',' && $depth === 1) {
-                $commas[] = $scan;
-            }
-        }
-
-        if ($close === null || count($commas) !== 1) {
-            return null;
-        }
-
-        $arg1 = self::soleVariable($tokens, $open + 1, $commas[0] - 1);
-        $arg2 = self::soleVariable($tokens, $commas[0] + 1, $close - 1);
+        $arg1 = self::soleVariable($tokens, $span->open + 1, $span->commas[0] - 1);
+        $arg2 = self::soleVariable($tokens, $span->commas[0] + 1, $span->close - 1);
 
         if ($arg1 === null || $arg2 === null) {
             return null;
         }
 
-        $fullText = '';
-
-        for ($piece = $name; $piece <= $close; $piece++) {
-            $fullText .= $tokens[$piece]->text;
-        }
-
-        return [$close, $arg1, $arg2, $fullText];
+        return [$span->close, $arg1, $arg2, CallSpan::text($tokens, $name, $span->close)];
     }
 
     /**

@@ -152,8 +152,8 @@ final readonly class Scheduler
      */
     private function defectsFirst(array $groups): array
     {
-        $score    = fn(TestDefinition $test): float => $this->defectScore($test);
-        $duration = fn(TestDefinition $test): float => $this->history->duration($test->id->toString()) ?? 0.0;
+        $score    = $this->defectScore(...);
+        $duration = $this->duration(...);
 
         $groups = $this->sortedGroups($groups, static function (TestGroup $a, TestGroup $b) use ($score): int {
             $best = static fn(TestGroup $group): float => max([0.0, ...array_map($score, $group->tests)]);
@@ -171,7 +171,7 @@ final readonly class Scheduler
      */
     private function fastestFirst(array $groups): array
     {
-        $duration = fn(TestDefinition $test): float => $this->history->duration($test->id->toString()) ?? 0.0;
+        $duration = $this->duration(...);
 
         $groups = $this->sortedGroups($groups, static function (TestGroup $a, TestGroup $b) use ($duration): int {
             $total = static fn(TestGroup $group): float => array_sum(array_map($duration, $group->tests));
@@ -222,6 +222,12 @@ final readonly class Scheduler
         }
 
         return $score;
+    }
+
+    /** The last recorded duration in seconds; a test with no history counts as instant. */
+    private function duration(TestDefinition $test): float
+    {
+        return $this->history->duration($test->id->toString()) ?? 0.0;
     }
 
     private function sizeWeight(TestDefinition $test): int

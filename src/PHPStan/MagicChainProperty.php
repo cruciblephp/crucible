@@ -22,6 +22,7 @@ use PHPStan\Type\Type;
  * Expectation — `expect($user)->name->toBe(...)`. Read-only, like
  * the runtime __get.
  */
+// @phpcpd-ignore-clone PHPStan's property and method reflections ask the same questions of a magic member, answered alike
 final readonly class MagicChainProperty implements PropertyReflection
 {
     public function __construct(

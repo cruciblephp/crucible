@@ -12,17 +12,15 @@ namespace LucianoPereira\Crucible\Runner;
 
 use LucianoPereira\Crucible\Event\Issue;
 use LucianoPereira\Crucible\Event\IssueKind;
+use LucianoPereira\Crucible\Filesystem\VersionedJson;
 
 use function dirname;
 use function explode;
-use function file_get_contents;
 use function file_put_contents;
 use function in_array;
 use function is_array;
 use function is_dir;
-use function is_file;
 use function is_string;
-use function json_decode;
 use function json_encode;
 use function mkdir;
 use function sort;
@@ -49,19 +47,9 @@ final readonly class DeprecationBaseline
      */
     public static function load(string $file): array
     {
-        if (!is_file($file)) {
-            return [];
-        }
+        $decoded = VersionedJson::read($file, self::VERSION);
 
-        $contents = file_get_contents($file);
-
-        if ($contents === false) {
-            return [];
-        }
-
-        $decoded = json_decode($contents, true);
-
-        if (!is_array($decoded) || ($decoded['version'] ?? null) !== self::VERSION) {
+        if ($decoded === null) {
             return [];
         }
 

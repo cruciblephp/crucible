@@ -113,6 +113,7 @@ final class PhpUnitInvocation
         };
     }
 
+    // @phpcpd-ignore-clone one arm per type, as PhpUnitExporter::value() has; the shortened arms answer differently
     public static function shortened(mixed $value): string
     {
         return match (true) {

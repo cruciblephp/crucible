@@ -336,6 +336,10 @@ final class Builder
         return $this;
     }
 
+    // The phpunit.xml switches, one fluent setter each, each a single
+    // assignment: phpcpd reads the run of them as copies, so the setters
+    // from here to beStrictAboutCoverageMetadata are marked, not folded.
+    // phpcpd-ignore-start
     public function failOnDeprecation(bool $enabled = true): self
     {
         $this->failOnDeprecation = $enabled;
@@ -588,6 +592,7 @@ final class Builder
 
         return $this;
     }
+    // phpcpd-ignore-end
 
     /**
      * Crucible-native: a named coverage target, the directory or file a

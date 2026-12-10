@@ -11,17 +11,15 @@ declare(strict_types=1);
 namespace LucianoPereira\Crucible\Coverage;
 
 use LucianoPereira\Crucible\Filesystem\AtomicFile;
+use LucianoPereira\Crucible\Filesystem\VersionedJson;
 
 use function array_filter;
 use function array_keys;
 use function array_values;
-use function file_get_contents;
 use function in_array;
 use function is_array;
-use function is_file;
 use function is_int;
 use function is_string;
-use function json_decode;
 use function json_encode;
 use function ksort;
 use function sort;
@@ -148,48 +146,10 @@ final readonly class TestLineMap
 
     public static function load(string $file): self
     {
-        if (!is_file($file)) {
+        $decoded = VersionedJson::read($file, self::VERSION);
+
+        if ($decoded === null) {
             return new self();
-        }
-
-        $contents = file_get_contents($file);
-
-        if ($contents === false) {
-            return new self();
-        }
-
-        $decoded = json_decode($contents, true);
-
-        if (!is_array($decoded) || ($decoded['version'] ?? null) !== self::VERSION) {
-            return new self();
-        }
-
-        $tests = [];
-
-        foreach (is_array($decoded['tests'] ?? null) ? $decoded['tests'] : [] as $testId => $files) {
-            if (!is_string($testId) || !is_array($files)) {
-                continue;
-            }
-
-            $perFile = [];
-
-            foreach ($files as $relativeFile => $lines) {
-                if (!is_string($relativeFile) || $relativeFile === '' || !is_array($lines)) {
-                    continue;
-                }
-
-                $executed = [];
-
-                foreach ($lines as $line) {
-                    if (is_int($line)) {
-                        $executed[] = $line;
-                    }
-                }
-
-                $perFile[$relativeFile] = $executed;
-            }
-
-            $tests[$testId] = $perFile;
         }
 
         $executable = [];
@@ -202,15 +162,12 @@ final readonly class TestLineMap
             $executable[$relativeFile] = array_values(array_filter($lines, is_int(...)));
         }
 
-        $loaded = [];
-
-        foreach (is_array($decoded['loaded'] ?? null) ? $decoded['loaded'] : [] as $testId => $files) {
-            if (is_string($testId) && is_array($files)) {
-                $loaded[$testId] = array_values(array_filter($files, static fn(mixed $file): bool => is_string($file) && $file !== ''));
-            }
-        }
-
-        return new self($tests, $executable, $loaded, SourceHashes::read($decoded['hashes'] ?? null));
+        return new self(
+            ExecutedFiles::lines($decoded['tests'] ?? null, keepEmpty: true),
+            $executable,
+            ExecutedFiles::loaded($decoded['loaded'] ?? null),
+            SourceHashes::read($decoded['hashes'] ?? null),
+        );
     }
 
     public function save(string $file): void

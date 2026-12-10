@@ -11,7 +11,6 @@ declare(strict_types=1);
 namespace LucianoPereira\Crucible\Coverage;
 
 use function array_filter;
-use function array_values;
 use function count;
 use function is_array;
 use function is_int;
@@ -306,50 +305,12 @@ final class CoverageData
             }
         }
 
-        $tests = [];
-
-        foreach (is_array($decoded['tests'] ?? null) ? $decoded['tests'] : [] as $testId => $files) {
-            if (!is_string($testId) || !is_array($files)) {
-                continue;
-            }
-
-            $perFile = [];
-
-            foreach ($files as $file => $executed) {
-                if (!is_string($file) || $file === '' || !is_array($executed)) {
-                    continue;
-                }
-
-                $list = [];
-
-                foreach ($executed as $line) {
-                    if (is_int($line)) {
-                        $list[] = $line;
-                    }
-                }
-
-                if ($list !== []) {
-                    $perFile[$file] = $list;
-                }
-            }
-
-            $tests[$testId] = $perFile;
-        }
-
-        $loaded = [];
-
-        foreach (is_array($decoded['loaded'] ?? null) ? $decoded['loaded'] : [] as $testId => $files) {
-            if (is_string($testId) && is_array($files)) {
-                $loaded[$testId] = array_values(array_filter($files, static fn(mixed $file): bool => is_string($file) && $file !== ''));
-            }
-        }
-
         return new self(
             $lines,
-            $tests,
+            ExecutedFiles::lines($decoded['tests'] ?? null, keepEmpty: false),
             self::hitsFrom($decoded['branches'] ?? null),
             self::hitsFrom($decoded['paths'] ?? null),
-            $loaded,
+            ExecutedFiles::loaded($decoded['loaded'] ?? null),
         );
     }
 

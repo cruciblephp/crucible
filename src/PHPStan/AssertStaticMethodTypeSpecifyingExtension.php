@@ -27,6 +27,7 @@ use PHPStan\Type\StaticMethodTypeSpecifyingExtension;
  * since the assert methods declare on Assert (D-049). The narrowing
  * itself lives in AssertConditions; this class is the PHPStan wiring.
  */
+// @phpcpd-ignore-clone PHPStan wires a static and an instance call through two interfaces; each method is one line into ExpectationNarrowing
 final class AssertStaticMethodTypeSpecifyingExtension implements StaticMethodTypeSpecifyingExtension, TypeSpecifierAwareExtension
 {
     private TypeSpecifier $typeSpecifier;

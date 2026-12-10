@@ -11,18 +11,15 @@ declare(strict_types=1);
 namespace LucianoPereira\Crucible\CLI\Commands;
 
 use LucianoPereira\Crucible\CLI\CliOptions;
+use LucianoPereira\Crucible\Compat\Migration\CrucibleRun;
 use LucianoPereira\Crucible\Filesystem\WorkingDirectory;
 use LucianoPereira\Crucible\Flakiness\OrderDependencyHunter;
 use LucianoPereira\Crucible\Runner\Process\NullDevice;
 
 use function array_slice;
-use function file;
 use function getmypid;
-use function is_array;
 use function is_file;
 use function is_resource;
-use function is_string;
-use function json_decode;
 use function max;
 use function printf;
 use function proc_close;
@@ -156,21 +153,6 @@ final class FlakesCommand
             proc_close($process);
         }
 
-        $outcomes = [];
-        $lines    = is_file($eventFile) ? file($eventFile) : false;
-
-        foreach ($lines === false ? [] : $lines as $line) {
-            $event = json_decode($line, true);
-
-            if (is_array($event)
-                && ($event['event'] ?? null) === 'test:finish'
-                && is_string($event['id'] ?? null)
-                && is_string($event['outcome'] ?? null)
-            ) {
-                $outcomes[$event['id']] = $event['outcome'];
-            }
-        }
-
-        return $outcomes;
+        return CrucibleRun::parseEvents($eventFile);
     }
 }

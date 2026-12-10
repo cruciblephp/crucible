@@ -16,12 +16,8 @@ use PhpParser\Node\Expr\MethodCall;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\MethodReflection;
 use PHPStan\Reflection\ParameterReflection;
-use PHPStan\Type\ClosureType;
 use PHPStan\Type\MethodParameterClosureTypeExtension;
-use PHPStan\Type\MixedType;
 use PHPStan\Type\Type;
-
-use function sprintf;
 
 /**
  * The forAll signature check (D-051): variadic generics do not exist
@@ -50,25 +46,6 @@ final readonly class PropertyClosureTypeExtension implements MethodParameterClos
     #[Override]
     public function getTypeFromMethodCall(MethodReflection $methodReflection, MethodCall $methodCall, ParameterReflection $parameter, Scope $scope): ?Type
     {
-        $types = PropertyGenerators::fromCheckCall($methodCall, $scope);
-
-        if ($types === null) {
-            return null;
-        }
-
-        $parameters = [];
-
-        foreach ($types as $index => $type) {
-            $parameters[] = new MagicChainParameter(
-                sprintf('value%d', $index + 1),
-                $type,
-                variadic: false,
-                optional: false,
-            );
-        }
-
-        // The property may assert, return false to falsify, or return
-        // anything else to pass — mixed is its honest return type.
-        return new ClosureType($parameters, new MixedType(), false);
+        return PropertyGenerators::closure(PropertyGenerators::fromCheckCall($methodCall, $scope));
     }
 }

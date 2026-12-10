@@ -12,10 +12,8 @@ namespace LucianoPereira\Crucible\Console\Runtime;
 
 use LucianoPereira\Crucible\Console\Screen\Buffer;
 use LucianoPereira\Crucible\Console\Screen\Line;
-use LucianoPereira\Crucible\Console\Screen\Reconciler;
 use LucianoPereira\Crucible\Console\Style\Style;
 use LucianoPereira\Crucible\Console\Style\Theme;
-use LucianoPereira\Crucible\Console\Support\Sequence;
 use LucianoPereira\Crucible\Console\Terminal\Terminal;
 
 use function intdiv;
@@ -40,38 +38,13 @@ use function str_repeat;
  * Reports {@see wrapsContent()} as true, so a {@see \LucianoPereira\Crucible\Console\Components\Prompt}
  * renders bare and this draws the only border.
  */
-final class ModalPresenter implements Presenter
+final class ModalPresenter extends AlternateScreenPresenter
 {
     /** Columns of empty surface kept around the dialog on each side. */
     private const int MARGIN = 4;
 
     /** Rows of content a dialog may have before it stops growing. */
     private const int MAX_ROWS = 20;
-
-    private readonly Reconciler $reconciler;
-
-    private bool $entered = false;
-
-    public function __construct(bool $decorated = true)
-    {
-        $this->reconciler = new Reconciler($decorated);
-    }
-
-    public function begin(Terminal $terminal): void
-    {
-        if ($this->entered) {
-            return;
-        }
-
-        $this->entered = true;
-
-        $terminal->write(
-            Sequence::AltScreenOn->render()
-            . Sequence::HideCursor->render()
-            . Sequence::EraseScreen->render()
-            . Sequence::CursorHome->render(),
-        );
-    }
 
     /** The dialog's own width: the screen less its margins, and never vast. */
     public function viewportWidth(Terminal $terminal): int
@@ -109,34 +82,7 @@ final class ModalPresenter implements Presenter
 
         $this->border($left, $box, '└', '┘')->drawInto($frame, 0, $top + $height + 1);
 
-        $terminal->write(Sequence::CursorHome->render() . $this->reconciler->reconcile($frame));
-    }
-
-    public function finish(Terminal $terminal): void
-    {
-        if (!$this->entered) {
-            return;
-        }
-
-        $this->entered = false;
-
-        $terminal->write(Sequence::ShowCursor->render() . Sequence::AltScreenOff->render());
-    }
-
-    /**
-     * A dialog owns the surface, so there is nothing to scroll past it.
-     *
-     * Resetting is still right: the next frame is drawn from scratch
-     * rather than diffed against one the caller has invalidated.
-     */
-    public function interrupt(Terminal $terminal, string $text): void
-    {
-        $this->reconciler->reset();
-    }
-
-    public function wrapsContent(): bool
-    {
-        return true;
+        $this->draw($terminal, $frame);
     }
 
     private function border(int $left, int $width, string $start, string $end): Line

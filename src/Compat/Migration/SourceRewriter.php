@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace LucianoPereira\Crucible\Compat\Migration;
 
+use LucianoPereira\Crucible\Source\CallSpan;
 use PhpToken;
 
 use function count;
@@ -313,53 +314,17 @@ final readonly class SourceRewriter
      */
     private static function readCall(array $tokens, int $count, int $name): ?array
     {
-        $open = null;
+        $span = CallSpan::at($tokens, $count, $name);
 
-        for ($i = $name + 1; $i < $count; $i++) {
-            if ($tokens[$i]->text === '(') {
-                $open = $i;
-
-                break;
-            }
-
-            if (!$tokens[$i]->is(T_WHITESPACE)) {
-                return null;
-            }
-        }
-
-        if ($open === null) {
+        if ($span === null) {
             return null;
         }
 
-        $depth      = 0;
-        $close      = null;
-        $firstComma = null;
-
-        for ($scan = $open; $scan < $count; $scan++) {
-            $text = $tokens[$scan]->text;
-
-            if ($text === '(' || $text === '[') {
-                $depth++;
-            } elseif ($text === ')' || $text === ']') {
-                $depth--;
-
-                if ($depth === 0) {
-                    $close = $scan;
-
-                    break;
-                }
-            } elseif ($text === ',' && $depth === 1 && $firstComma === null) {
-                $firstComma = $scan;
-            }
-        }
-
-        if ($close === null) {
-            return null;
-        }
-
+        $close           = $span->close;
+        $firstComma      = $span->commas[0] ?? null;
         $firstArgLiteral = null;
 
-        for ($arg = $open + 1; $arg < ($firstComma ?? $close); $arg++) {
+        for ($arg = $span->open + 1; $arg < ($firstComma ?? $close); $arg++) {
             if ($tokens[$arg]->is(T_WHITESPACE)) {
                 continue;
             }
@@ -371,20 +336,8 @@ final readonly class SourceRewriter
             break;
         }
 
-        $restArgsRaw = '';
+        $restArgsRaw = $firstComma === null ? '' : CallSpan::text($tokens, $firstComma + 1, $close - 1);
 
-        if ($firstComma !== null) {
-            for ($rest = $firstComma + 1; $rest < $close; $rest++) {
-                $restArgsRaw .= $tokens[$rest]->text;
-            }
-        }
-
-        $fullText = '';
-
-        for ($piece = $name; $piece <= $close; $piece++) {
-            $fullText .= $tokens[$piece]->text;
-        }
-
-        return [$close, $firstArgLiteral, $restArgsRaw, $fullText];
+        return [$close, $firstArgLiteral, $restArgsRaw, CallSpan::text($tokens, $name, $close)];
     }
 }

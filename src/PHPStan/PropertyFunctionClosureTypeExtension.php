@@ -15,12 +15,8 @@ use PhpParser\Node\Expr\FuncCall;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\FunctionReflection;
 use PHPStan\Reflection\ParameterReflection;
-use PHPStan\Type\ClosureType;
 use PHPStan\Type\FunctionParameterClosureTypeExtension;
-use PHPStan\Type\MixedType;
 use PHPStan\Type\Type;
-
-use function sprintf;
 
 /**
  * The dialect sugar's closure typing (D-067, closing the D-051
@@ -41,23 +37,6 @@ final readonly class PropertyFunctionClosureTypeExtension implements FunctionPar
     #[Override]
     public function getTypeFromFunctionCall(FunctionReflection $functionReflection, FuncCall $functionCall, ParameterReflection $parameter, Scope $scope): ?Type
     {
-        $types = PropertyGenerators::fromPropertyCall($functionCall, $scope);
-
-        if ($types === null) {
-            return null;
-        }
-
-        $parameters = [];
-
-        foreach ($types as $index => $type) {
-            $parameters[] = new MagicChainParameter(
-                sprintf('value%d', $index + 1),
-                $type,
-                variadic: false,
-                optional: false,
-            );
-        }
-
-        return new ClosureType($parameters, new MixedType(), false);
+        return PropertyGenerators::closure(PropertyGenerators::fromPropertyCall($functionCall, $scope));
     }
 }
