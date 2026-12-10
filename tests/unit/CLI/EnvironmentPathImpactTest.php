@@ -248,16 +248,41 @@ final class EnvironmentPathImpactTest extends TestCase
         $this->assertWidened($stdout, $finished);
     }
 
+    /**
+     * An environment path that cannot be resolved widens with a note. A
+     * declared environment file carries the case: Crucible never loads
+     * it, so only selection sees it. A bootstrap that cannot be resolved
+     * cannot be loaded either, and is refused before selection.
+     */
     #[RequiresOperatingSystem('^(?!WIN)')]
-    public function testAnUnresolvableBootstrapWidensTheSelection(): void
+    public function testAnUnresolvableEnvironmentPathWidensTheSelection(): void
+    {
+        $this->declareEnvironmentFile('.env.testing');
+
+        file_put_contents($this->project . '/.env.testing', "APP_ENV=testing\n");
+        $this->git('add crucible.php .env.testing');
+        $this->git('commit -q -m env');
+
+        unlink($this->project . '/.env.testing');
+        symlink('missing-target', $this->project . '/.env.testing');
+
+        [$exit, $stdout, $finished] = $this->crucible(['--dirty']);
+
+        self::assertSame(0, $exit);
+        $this->assertWidened($stdout, $finished, 'cannot be resolved');
+    }
+
+    #[RequiresOperatingSystem('^(?!WIN)')]
+    public function testAnUnresolvableBootstrapIsRefusedBeforeSelection(): void
     {
         unlink($this->project . '/bootstrap.php');
         symlink('missing-target.php', $this->project . '/bootstrap.php');
 
         [$exit, $stdout, $finished] = $this->crucible(['--dirty']);
 
-        self::assertSame(0, $exit);
-        $this->assertWidened($stdout, $finished, 'cannot be resolved');
+        self::assertSame(2, $exit);
+        self::assertSame([], $finished);
+        self::assertStringContainsString('bootstrap.php" does not exist.', $stdout);
     }
 
     /**

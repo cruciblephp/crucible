@@ -69,7 +69,10 @@ function copyProject(string $from, string $to): void
 /** What moves between runs without behaviour moving. */
 function normalise(string $text, string $project, string $root): string
 {
-    $text = \str_replace([$project, $root], ['<project>', '<crucible>'], $text);
+    // The copy as the run sees it, too: on macOS the temp folder is a
+    // symlink, and Crucible prints the resolved /private/var/… path.
+    $resolved = \realpath($project);
+    $text     = \str_replace([$resolved === false ? $project : $resolved, $project, $root], ['<project>', '<project>', '<crucible>'], $text);
     // The banner's version moves with every release, not with behavior: recorded
     // at 1.3.2, all 42 cases failed on 1.5.0 for that line alone.
     $text = (string) \preg_replace('/^crucible \d+\.\d+\.\d+\S* by /m', 'crucible <version> by ', $text);
@@ -160,10 +163,13 @@ function runCase(string $root, string $project, array $argv): string
         ['PATH' => (string) \getenv('PATH'), 'HOME' => (string) \getenv('HOME'), 'NO_COLOR' => '1', 'TERM' => 'dumb', 'CRUCIBLE_ROOT' => $root],
     );
 
+    // Normalised before the copy goes, while its resolved path still exists.
+    $snapshot = 'argv: ' . \implode(' ', $argv) . "\nexit: " . $exit . "\n--- stdout\n" . \normalise($stdout, $copy, $root)
+        . "--- stderr\n" . \normalise($stderr, $copy, $root);
+
     \exec('rm -rf ' . \escapeshellarg($copy));
 
-    return 'argv: ' . \implode(' ', $argv) . "\nexit: " . $exit . "\n--- stdout\n" . \normalise($stdout, $copy, $root)
-        . "--- stderr\n" . \normalise($stderr, $copy, $root);
+    return $snapshot;
 }
 
 $failed  = 0;

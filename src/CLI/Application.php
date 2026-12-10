@@ -62,10 +62,12 @@ final class Application
     {
         $options = CliOptions::fromArgv($argv);
 
+        // An unknown option or one missing its value: the run cannot
+        // proceed, exit 2, as PHPUnit's.
         if (is_string($options)) {
             CliOutput::line($options);
 
-            return 1;
+            return 2;
         }
 
         // Worker mode prints nothing: the NDJSON protocol has its own channel.

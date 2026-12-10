@@ -1,0 +1,8 @@
+argv: --configuration nope.php
+exit: 2
+--- stdout
+crucible <version> by Luciano Federico Pereira.
+
+Configuration file "nope.php" does not exist.
+--- stderr
+
