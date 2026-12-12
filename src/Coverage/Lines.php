@@ -10,7 +10,9 @@ declare(strict_types=1);
 
 namespace LucianoPereira\Crucible\Coverage;
 
+use function array_filter;
 use function array_keys;
+use function array_values;
 use function is_array;
 use function is_int;
 use function is_string;
@@ -51,7 +53,7 @@ final readonly class Lines
                 }
             }
 
-            foreach (self::redundantBraces($file, $typed) as $line) {
+            foreach ([...self::redundantBraces($file, $typed), ...self::pastTheEnd($file, $typed)] as $line) {
                 unset($typed[$line]);
             }
 
@@ -61,6 +63,34 @@ final readonly class Lines
         }
 
         return $normalized;
+    }
+
+    /**
+     * The lines past the file's last.
+     *
+     * Xdebug reports the file's own implicit return one line past its
+     * last, executed whenever the file loads inside a test: a 14-line
+     * class required in its test measured 2 of 3 lines where it measures
+     * 1 of 2 when loaded before, and floors set on that count rode on a
+     * line no one wrote. A file this cannot read keeps every line.
+     *
+     * @param array<int, int> $lines
+     *
+     * @return list<int>
+     */
+    private static function pastTheEnd(string $file, array $lines): array
+    {
+        if ($file === '' || $lines === []) {
+            return [];
+        }
+
+        $last = SourceAnalysis::of($file)->lastLine;
+
+        if ($last === 0) {
+            return [];
+        }
+
+        return array_values(array_filter(array_keys($lines), static fn(int $line): bool => $line > $last));
     }
 
     /**

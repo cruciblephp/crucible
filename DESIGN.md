@@ -8763,3 +8763,19 @@ wins, as in Pest, and an offset with no property is still read, as Crucible read
 ✓ `tests/unit/Dialect/MagicMember.crucible.md`, 3 tests; with the source reverted, 2 fail. The third,
 a member `__isset` denies, is null either way.
 
+### D-223: coverage drops the line past a file's last
+
+Xdebug reports a file's own implicit return one line past the file's last, and reports it executed
+whenever the file loads inside a test. Measured on a 14-line class: required inside its test, it
+measured 2 of 3 executable lines; loaded before, 1 of 2. On the panel, 239 of 267 `app/` files
+carried the extra line, and the module floors were set on that count. `SourceAnalysis` records the
+last line holding anything (`lastLine`; the newline that ends a file opens no line of code), and
+`Lines::normalize()` drops every line past it, for any driver. A file it cannot read keeps every
+line.
+
+Floors set on the inflated count may now fail; the number they fail on is the one PHPUnit would
+report for the same run.
+
+✓ `tests/unit/Coverage/PastTheEnd.crucible.md`, 3 tests, one under Xdebug; with the source reverted,
+all 3 fail.
+
