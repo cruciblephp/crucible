@@ -100,12 +100,17 @@ final readonly class NameContext
         return new self($namespace, $imports);
     }
 
-    /** The type string with every class name fully qualified. */
+    /**
+     * The type string with every class name fully qualified. A quoted
+     * literal is a value, not a name, and is left as written: in
+     * `'wiki.sections'` the part after the dot was qualified, so the
+     * literal read as `'wiki.App\…\sections'` and no value matched it.
+     */
     public function resolve(string $type): string
     {
         return (string) preg_replace_callback(
-            '/(?<![\w\\\\$\'"-])\\\\?[A-Za-z_]\w*(?:\\\\[A-Za-z_]\w*)*(?![\w\\\\-]|\s*:(?!:)|\s*\()/',
-            fn(array $match): string => $this->name($match[0]),
+            '/\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"|(?<![\w\\\\$\'"-])\\\\?[A-Za-z_]\w*(?:\\\\[A-Za-z_]\w*)*(?![\w\\\\-]|\s*:(?!:)|\s*\()/',
+            fn(array $match): string => $match[0][0] === "'" || $match[0][0] === '"' ? $match[0] : $this->name($match[0]),
             $type,
         );
     }

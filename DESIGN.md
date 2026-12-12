@@ -8779,3 +8779,29 @@ report for the same run.
 ✓ `tests/unit/Coverage/PastTheEnd.crucible.md`, 3 tests, one under Xdebug; with the source reverted,
 all 3 fail.
 
+### D-224: `--observe-types` rewrites a string holding a lone bracket
+
+`ProbeRewriter` matched brackets by token text. In `" CHECK ({$c})"` the piece of the string after
+the `}` is a `T_ENCAPSED_AND_WHITESPACE` whose text is `)`, so it closed a bracket nothing had
+opened: the rewrite ran past the tokens (`Call to a member function is() on null`) or wrote PHP that
+does not parse, and every test loading the file failed. On the panel: 6 of 268 `app/` files, 121
+tests failed and 138 errored. Brackets, braces and `;` are now matched by the token's id.
+
+✓ In `tests/unit/Types/Observed/ObservedTypes.crucible.md`, 2 tests; with the source reverted, both
+error.
+
+### D-225: `--observe-types` reports only phpdocs that do not hold
+
+All four panel findings were phpdocs that hold:
+
+- **An inherited template read as a class.** `@return TGet` on `CastsAttributes::get()` names the
+  interface's template, but only the implementing class's docblock was searched for `@template`.
+  Each class or interface a tag is inherited from is searched too.
+- **A quoted literal qualified.** In `@param 'wiki.sections' $key`, the part after the dot read as
+  a class name and was qualified: `'wiki.App\…\sections'`, which no value matches.
+  `NameContext::resolve()` leaves a quoted literal as written.
+
+A literal the value does not match is still reported.
+
+✓ In `tests/unit/Types/Observed/ObservedTypes.crucible.md`, 3 tests; with only these two files
+reverted, 2 fail. The third, a literal that does not hold, is reported either way.

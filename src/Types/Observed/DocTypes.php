@@ -147,8 +147,12 @@ final readonly class DocTypes
             $text .= $doc . "\n";
         }
 
-        if ($function instanceof ReflectionMethod) {
-            $text .= (string) $function->getDeclaringClass()->getDocComment();
+        // A template is declared on the class or interface whose docblock
+        // the tag is written beside: `@return TGet` on CastsAttributes::get()
+        // names CastsAttributes' TGet, which the implementing class's own
+        // docblock never mentions. Read as a class, it held for no value.
+        foreach (self::declaringClasses($function) as $class) {
+            $text .= $class->getDocComment() . "\n";
         }
 
         preg_match_all('/@(?:phpstan-|psalm-)?template(?:-covariant|-contravariant)?\s+(\w+)/', $text, $templates);
@@ -163,6 +167,31 @@ final readonly class DocTypes
         }
 
         return $names;
+    }
+
+    /**
+     * The class declaring the method, then each class or interface
+     * declaring a method it inherits a docblock from, as docs() reads them.
+     *
+     * @return list<ReflectionClass<object>>
+     */
+    private static function declaringClasses(ReflectionFunctionAbstract $function): array
+    {
+        if (!$function instanceof ReflectionMethod) {
+            return [];
+        }
+
+        $class     = $function->getDeclaringClass();
+        $classes   = [$class];
+        $ancestors = $class->getParentClass() instanceof ReflectionClass ? [$class->getParentClass()] : [];
+
+        foreach (array_merge($ancestors, $class->getInterfaces()) as $ancestor) {
+            if ($ancestor->hasMethod($function->getName())) {
+                $classes[] = $ancestor->getMethod($function->getName())->getDeclaringClass();
+            }
+        }
+
+        return $classes;
     }
 
     private static function param(string $doc, string $name): ?string
