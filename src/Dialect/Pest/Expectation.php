@@ -82,7 +82,6 @@ use function debug_backtrace;
 use function enum_exists;
 use function explode;
 use function filter_var;
-use function func_num_args;
 use function get_mangled_object_vars;
 use function get_object_vars;
 use function gettype;
@@ -217,10 +216,16 @@ final class Expectation
     private bool $shouldReset = false;
 
     /**
+     * $message is `expect($value, 'message')`'s: shown on a failure of any
+     * matcher on this value that was not given its own. Pest 5.4.0's
+     * expect() takes one argument, so PHP drops the second and the
+     * failure says nothing of it; a test that wrote one wants it read.
+     *
      * @param TValue $value
      */
     public function __construct(
         public readonly mixed $value,
+        private readonly string $message = '',
     ) {}
 
     // ── Modifiers ────────────────────────────────────────────────
@@ -240,14 +245,14 @@ final class Expectation
     public function each(?Closure $callback = null): self
     {
         if (!$callback instanceof Closure) {
-            $each         = new self($this->value);
+            $each         = new self($this->value, $this->message);
             $each->spread = true;
 
             return $each;
         }
 
         foreach ($this->items('each()') as $item) {
-            $callback(new self($item));
+            $callback(new self($item, $this->message));
         }
 
         return $this;
@@ -382,7 +387,7 @@ final class Expectation
         }
 
         $root  = $this->root ?? $this;
-        $child = new self($this->member($this->shouldReset ? $root->value : $this->value, $name));
+        $child = new self($this->member($this->shouldReset ? $root->value : $this->value, $name), $this->message);
 
         $child->root = $root;
 
@@ -394,6 +399,11 @@ final class Expectation
      * method call is forwarded to the underlying value and the chain
      * continues on its return value.
      *
+     * A negated custom matcher runs in its positive form and passes
+     * only when that fails, as Pest 5.4.0's OppositeExpectation::__call
+     * does: `expect('a')->not->toBeA()` fails when toBeA holds. It ran
+     * un-negated, so the negation was dropped and the test passed.
+     *
      * @param list<mixed> $arguments
      */
     public function __call(string $name, array $arguments): self
@@ -402,9 +412,25 @@ final class Expectation
 
         if ($extension !== null) {
             $bound = Closure::bind($extension, $this, self::class) ?? $extension;
-            $bound(...$arguments);
 
-            return $this;
+            if (!$this->negated) {
+                $bound(...$arguments);
+
+                return $this;
+            }
+
+            $this->negated = false;
+
+            try {
+                $bound(...$arguments);
+            } catch (AssertionFailedError) {
+                $this->shouldReset = true;
+
+                return $this;
+            }
+
+            // ✓ Pest 5.4.0's words: `Expecting 'served' not to be served .`
+            throw new AssertionFailedError($this->opposite($this->value, [$name, $arguments]));
         }
 
         $root    = $this->root ?? $this;
@@ -415,7 +441,7 @@ final class Expectation
             throw new BadMethodCallException(sprintf('Method [%s] does not exist in [%s].', $name, gettype($subject)));
         }
 
-        $child       = new self($subject->{$name}(...$arguments));
+        $child       = new self($subject->{$name}(...$arguments), $this->message);
         $child->root = $root;
 
         return $child;
@@ -423,14 +449,14 @@ final class Expectation
 
     // ── Identity, equality, truthiness ───────────────────────────
 
-    public function toBe(mixed $expected): self
+    public function toBe(mixed $expected, string $message = ''): self
     {
-        return $this->assert(new IsIdentical($expected));
+        return $this->assert(new IsIdentical($expected), message: $message);
     }
 
-    public function toEqual(mixed $expected): self
+    public function toEqual(mixed $expected, string $message = ''): self
     {
-        return $this->assert(new IsEqual($expected));
+        return $this->assert(new IsEqual($expected), message: $message);
     }
 
     /** The spec lists both spellings; they are one matcher. */
@@ -439,9 +465,9 @@ final class Expectation
         return $this->toEqual($expected);
     }
 
-    public function toEqualCanonicalizing(mixed $expected): self
+    public function toEqualCanonicalizing(mixed $expected, string $message = ''): self
     {
-        return $this->assert(new IsEqual($expected, canonicalize: true));
+        return $this->assert(new IsEqual($expected, canonicalize: true), message: $message);
     }
 
     public function toBeEqualCanonicalizing(mixed $expected): self
@@ -449,9 +475,9 @@ final class Expectation
         return $this->toEqualCanonicalizing($expected);
     }
 
-    public function toEqualWithDelta(mixed $expected, float $delta): self
+    public function toEqualWithDelta(mixed $expected, float $delta, string $message = ''): self
     {
-        return $this->assert(new IsEqual($expected, delta: $delta));
+        return $this->assert(new IsEqual($expected, delta: $delta), message: $message);
     }
 
     public function toBeEqualWithDelta(mixed $expected, float $delta): self
@@ -459,43 +485,43 @@ final class Expectation
         return $this->toEqualWithDelta($expected, $delta);
     }
 
-    public function toBeTrue(): self
+    public function toBeTrue(string $message = ''): self
     {
-        return $this->assert(new IsTrue());
+        return $this->assert(new IsTrue(), message: $message);
     }
 
-    public function toBeFalse(): self
+    public function toBeFalse(string $message = ''): self
     {
-        return $this->assert(new IsFalse());
+        return $this->assert(new IsFalse(), message: $message);
     }
 
-    public function toBeNull(): self
+    public function toBeNull(string $message = ''): self
     {
-        return $this->assert(new IsNull());
+        return $this->assert(new IsNull(), message: $message);
     }
 
-    public function toBeEmpty(): self
+    public function toBeEmpty(string $message = ''): self
     {
-        return $this->assert(new IsEmpty());
+        return $this->assert(new IsEmpty(), message: $message);
     }
 
-    public function toBeTruthy(): self
+    public function toBeTruthy(string $message = ''): self
     {
-        return $this->assert(new Callback(static fn(mixed $value): bool => (bool) $value, 'is truthy'));
+        return $this->assert(new Callback(static fn(mixed $value): bool => (bool) $value, 'is truthy'), message: $message);
     }
 
-    public function toBeFalsy(): self
+    public function toBeFalsy(string $message = ''): self
     {
-        return $this->assert(new Callback(static fn(mixed $value): bool => (bool) $value === false, 'is falsy'));
+        return $this->assert(new Callback(static fn(mixed $value): bool => (bool) $value === false, 'is falsy'), message: $message);
     }
 
     /**
      * Any Phase 2 constraint, applied directly — the shared engine is
      * the spec's "PHPUnit constraint" parameter here.
      */
-    public function toMatchConstraint(Constraint $constraint): self
+    public function toMatchConstraint(Constraint $constraint, string $message = ''): self
     {
-        return $this->assert($constraint);
+        return $this->assert($constraint, message: $message);
     }
 
     // ── Types ────────────────────────────────────────────────────
@@ -503,19 +529,19 @@ final class Expectation
     /**
      * @param class-string $class
      */
-    public function toBeInstanceOf(string $class): self
+    public function toBeInstanceOf(string $class, string $message = ''): self
     {
-        return $this->assert(new IsInstanceOf($class));
+        return $this->assert(new IsInstanceOf($class), message: $message);
     }
 
-    public function toBeArray(): self
+    public function toBeArray(string $message = ''): self
     {
-        return $this->assert(new IsType(ValueType::Array));
+        return $this->assert(new IsType(ValueType::Array), message: $message);
     }
 
-    public function toBeList(): self
+    public function toBeList(string $message = ''): self
     {
-        return $this->assert(new IsList());
+        return $this->assert(new IsList(), message: $message);
     }
 
     /**
@@ -529,94 +555,94 @@ final class Expectation
         return $this->assert(new MatchesShape($shape));
     }
 
-    public function toBeBool(): self
+    public function toBeBool(string $message = ''): self
     {
-        return $this->assert(new IsType(ValueType::Bool));
+        return $this->assert(new IsType(ValueType::Bool), message: $message);
     }
 
-    public function toBeCallable(): self
+    public function toBeCallable(string $message = ''): self
     {
-        return $this->assert(new IsType(ValueType::Callable));
+        return $this->assert(new IsType(ValueType::Callable), message: $message);
     }
 
-    public function toBeFloat(): self
+    public function toBeFloat(string $message = ''): self
     {
-        return $this->assert(new IsType(ValueType::Float));
+        return $this->assert(new IsType(ValueType::Float), message: $message);
     }
 
-    public function toBeInt(): self
+    public function toBeInt(string $message = ''): self
     {
-        return $this->assert(new IsType(ValueType::Int));
+        return $this->assert(new IsType(ValueType::Int), message: $message);
     }
 
-    public function toBeIterable(): self
+    public function toBeIterable(string $message = ''): self
     {
-        return $this->assert(new IsType(ValueType::Iterable));
+        return $this->assert(new IsType(ValueType::Iterable), message: $message);
     }
 
-    public function toBeNumeric(): self
+    public function toBeNumeric(string $message = ''): self
     {
-        return $this->assert(new IsType(ValueType::Numeric));
+        return $this->assert(new IsType(ValueType::Numeric), message: $message);
     }
 
-    public function toBeObject(): self
+    public function toBeObject(string $message = ''): self
     {
-        return $this->assert(new IsType(ValueType::Object));
+        return $this->assert(new IsType(ValueType::Object), message: $message);
     }
 
-    public function toBeResource(): self
+    public function toBeResource(string $message = ''): self
     {
-        return $this->assert(new IsType(ValueType::Resource));
+        return $this->assert(new IsType(ValueType::Resource), message: $message);
     }
 
-    public function toBeScalar(): self
+    public function toBeScalar(string $message = ''): self
     {
-        return $this->assert(new IsType(ValueType::Scalar));
+        return $this->assert(new IsType(ValueType::Scalar), message: $message);
     }
 
-    public function toBeString(): self
+    public function toBeString(string $message = ''): self
     {
-        return $this->assert(new IsType(ValueType::String));
+        return $this->assert(new IsType(ValueType::String), message: $message);
     }
 
-    public function toBeNan(): self
+    public function toBeNan(string $message = ''): self
     {
-        return $this->assert(new IsNan());
+        return $this->assert(new IsNan(), message: $message);
     }
 
-    public function toBeInfinite(): self
+    public function toBeInfinite(string $message = ''): self
     {
-        return $this->assert(new IsInfinite());
+        return $this->assert(new IsInfinite(), message: $message);
     }
 
     // ── Comparison ───────────────────────────────────────────────
 
-    public function toBeGreaterThan(mixed $expected): self
+    public function toBeGreaterThan(mixed $expected, string $message = ''): self
     {
-        return $this->assert(new GreaterThan($expected));
+        return $this->assert(new GreaterThan($expected), message: $message);
     }
 
     /** ✓ Pest 5.3.3, as PHPUnit: equal or greater, `1 is equal to 5 or is greater than 5`. */
-    public function toBeGreaterThanOrEqual(mixed $expected): self
+    public function toBeGreaterThanOrEqual(mixed $expected, string $message = ''): self
     {
-        return $this->assert(new LogicalOr(new IsEqual($expected), new GreaterThan($expected)));
+        return $this->assert(new LogicalOr(new IsEqual($expected), new GreaterThan($expected)), message: $message);
     }
 
-    public function toBeLessThan(mixed $expected): self
+    public function toBeLessThan(mixed $expected, string $message = ''): self
     {
-        return $this->assert(new LessThan($expected));
+        return $this->assert(new LessThan($expected), message: $message);
     }
 
-    public function toBeLessThanOrEqual(mixed $expected): self
+    public function toBeLessThanOrEqual(mixed $expected, string $message = ''): self
     {
-        return $this->assert(new LogicalOr(new IsEqual($expected), new LessThan($expected)));
+        return $this->assert(new LogicalOr(new IsEqual($expected), new LessThan($expected)), message: $message);
     }
 
     /**
      * Inclusive on both ends; works on anything PHP can order —
      * numbers, strings, DateTimeInterface.
      */
-    public function toBeBetween(mixed $lowest, mixed $highest): self
+    public function toBeBetween(mixed $lowest, mixed $highest, string $message = ''): self
     {
         // ✓ Pest 5.3.3 checks the lower bound and then the upper, each as PHPUnit words it.
         return $this->assert(new Callback(
@@ -625,20 +651,20 @@ final class Expectation
             static fn(mixed $value): string => $value >= $lowest
                 ? sprintf('Failed asserting that %s is equal to %2$s or is less than %2$s.', PhpUnitExporter::export($value), PhpUnitExporter::export($highest))
                 : sprintf('Failed asserting that %s is equal to %2$s or is greater than %2$s.', PhpUnitExporter::export($value), PhpUnitExporter::export($lowest)),
-        ));
+        ), message: $message);
     }
 
     /**
      * @param list<mixed> $values
      */
-    public function toBeIn(array $values): self
+    public function toBeIn(array $values, string $message = ''): self
     {
         // ✓ Pest 5.3.3 asks the list: `an array contains 1.`
         return $this->assert(new Callback(
             static fn(mixed $value): bool => in_array($value, $values, true),
             'is in the expected list',
             static fn(mixed $value): string => sprintf('Failed asserting that an array contains %s.', PhpUnitExporter::export($value)),
-        ));
+        ), message: $message);
     }
 
     // ── Strings ──────────────────────────────────────────────────
@@ -646,67 +672,67 @@ final class Expectation
     /**
      * @param non-empty-string $prefix
      */
-    public function toStartWith(string $prefix): self
+    public function toStartWith(string $prefix, string $message = ''): self
     {
-        return $this->assert(new StringStartsWith($prefix));
+        return $this->assert(new StringStartsWith($prefix), message: $message);
     }
 
     /**
      * @param non-empty-string $suffix
      */
-    public function toEndWith(string $suffix): self
+    public function toEndWith(string $suffix, string $message = ''): self
     {
-        return $this->assert(new StringEndsWith($suffix));
+        return $this->assert(new StringEndsWith($suffix), message: $message);
     }
 
     /**
      * @param non-empty-string $pattern
      */
-    public function toMatch(string $pattern): self
+    public function toMatch(string $pattern, string $message = ''): self
     {
-        return $this->assert(new MatchesRegularExpression($pattern));
+        return $this->assert(new MatchesRegularExpression($pattern), message: $message);
     }
 
     /** ✓ Pest 5.3.3 asks for a string first, and says so: `true is of type string`. */
-    public function toBeJson(): self
+    public function toBeJson(string $message = ''): self
     {
         if (!$this->negated && !$this->spread && !is_string($this->value)) {
-            return $this->assert(new IsType(ValueType::String));
+            return $this->assert(new IsType(ValueType::String), message: $message);
         }
 
-        return $this->assert(new IsJson());
+        return $this->assert(new IsJson(), message: $message);
     }
 
-    public function toBeUrl(): self
+    public function toBeUrl(string $message = ''): self
     {
         return $this->assert(new Callback(
             static fn(mixed $value): bool => is_string($value) && filter_var($value, FILTER_VALIDATE_URL) !== false,
             'is a URL',
-        ), SubjectRule::ReadableAsString);
+        ), SubjectRule::ReadableAsString, message: $message);
     }
 
-    public function toBeUuid(): self
+    public function toBeUuid(string $message = ''): self
     {
         return $this->assert(new Callback(
             static fn(mixed $value): bool => is_string($value) && preg_match(self::UUID_PATTERN, $value) === 1,
             'is a UUID',
-        ), SubjectRule::IsString);
+        ), SubjectRule::IsString, message: $message);
     }
 
-    public function toBeUlid(): self
+    public function toBeUlid(string $message = ''): self
     {
         return $this->assert(new Callback(
             static fn(mixed $value): bool => is_string($value) && preg_match(self::ULID_PATTERN, $value) === 1,
             'is a ULID',
-        ), SubjectRule::IsString);
+        ), SubjectRule::IsString, message: $message);
     }
 
-    public function toBeEmail(): self
+    public function toBeEmail(string $message = ''): self
     {
         return $this->assert(new Callback(
             static fn(mixed $value): bool => is_string($value) && filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
             'is an email address',
-        ), SubjectRule::ReadableAsString);
+        ), SubjectRule::ReadableAsString, message: $message);
     }
 
     /**
@@ -714,13 +740,13 @@ final class Expectation
      * `db-1.internal` both qualify — this asks whether a name *could*
      * address a host, not whether it is registrable.
      */
-    public function toBeHostname(): self
+    public function toBeHostname(string $message = ''): self
     {
         return $this->assert($this->reduced(
             static fn(string $subject): mixed => filter_var($subject, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME),
             new LogicalNot(new IsEmpty()),
             'is a hostname',
-        ), SubjectRule::IsString);
+        ), SubjectRule::IsString, message: $message);
     }
 
     /**
@@ -732,30 +758,30 @@ final class Expectation
      * domains to the incumbent, and a stricter reading would fail
      * suites that pass there.
      */
-    public function toBeDomain(): self
+    public function toBeDomain(string $message = ''): self
     {
         return $this->assert(new Callback(
             static fn(mixed $value): bool => is_string($value)
                 && filter_var($value, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) !== false
                 && str_contains($value, '.'),
             'is a domain name',
-        ), SubjectRule::IsString);
+        ), SubjectRule::IsString, message: $message);
     }
 
-    public function toBeIpAddress(): self
+    public function toBeIpAddress(string $message = ''): self
     {
         return $this->assert(new Callback(
             static fn(mixed $value): bool => is_string($value) && filter_var($value, FILTER_VALIDATE_IP) !== false,
             'is an IP address',
-        ), SubjectRule::IsString);
+        ), SubjectRule::IsString, message: $message);
     }
 
-    public function toBeMacAddress(): self
+    public function toBeMacAddress(string $message = ''): self
     {
         return $this->assert(new Callback(
             static fn(mixed $value): bool => is_string($value) && filter_var($value, FILTER_VALIDATE_MAC) !== false,
             'is a MAC address',
-        ), SubjectRule::IsString);
+        ), SubjectRule::IsString, message: $message);
     }
 
     /**
@@ -782,13 +808,13 @@ final class Expectation
      * makes the incumbent's answer fall out, and the quirk had nothing
      * left to bridge.
      */
-    public function toBeSlug(): self
+    public function toBeSlug(string $message = ''): self
     {
         return $this->assert($this->reduced(
             static fn(string $subject): string => trim((string) preg_replace('/[^a-zA-Z0-9]+/', '-', $subject), '-'),
             new LogicalNot(new IsEmpty()),
             'can be converted to a slug',
-        ), SubjectRule::ReadableAsString);
+        ), SubjectRule::ReadableAsString, message: $message);
     }
 
     /**
@@ -798,12 +824,12 @@ final class Expectation
      * suites the incumbent fails, the more expensive direction to be
      * wrong in.
      */
-    public function toBeHexadecimal(): self
+    public function toBeHexadecimal(string $message = ''): self
     {
         return $this->assert(new Callback(
             static fn(mixed $value): bool => is_string($value) && $value !== '' && ctype_xdigit($value),
             'is hexadecimal',
-        ), SubjectRule::IsString);
+        ), SubjectRule::IsString, message: $message);
     }
 
 
@@ -1371,7 +1397,7 @@ final class Expectation
         );
     }
 
-    public function toBeAlpha(): self
+    public function toBeAlpha(string $message = ''): self
     {
         return $this->assert(new Callback(
             static function (mixed $value): bool {
@@ -1380,10 +1406,10 @@ final class Expectation
                 return $subject !== null && ctype_alpha($subject);
             },
             'contains only alphabetic characters',
-        ), SubjectRule::ReadableAsString);
+        ), SubjectRule::ReadableAsString, message: $message);
     }
 
-    public function toBeAlphaNumeric(): self
+    public function toBeAlphaNumeric(string $message = ''): self
     {
         return $this->assert(new Callback(
             static function (mixed $value): bool {
@@ -1392,10 +1418,10 @@ final class Expectation
                 return $subject !== null && ctype_alnum($subject);
             },
             'contains only alphanumeric characters',
-        ), SubjectRule::ReadableAsString);
+        ), SubjectRule::ReadableAsString, message: $message);
     }
 
-    public function toBeDigits(): self
+    public function toBeDigits(string $message = ''): self
     {
         return $this->assert(new Callback(
             static function (mixed $value): bool {
@@ -1404,10 +1430,10 @@ final class Expectation
                 return $subject !== null && ctype_digit($subject);
             },
             'contains only digits',
-        ), SubjectRule::ReadableAsString);
+        ), SubjectRule::ReadableAsString, message: $message);
     }
 
-    public function toBeLowercase(): self
+    public function toBeLowercase(string $message = ''): self
     {
         return $this->assert(new Callback(
             static function (mixed $value): bool {
@@ -1420,10 +1446,10 @@ final class Expectation
                 return ctype_lower($subject);
             },
             'is lowercase',
-        ), SubjectRule::ReadableAsString);
+        ), SubjectRule::ReadableAsString, message: $message);
     }
 
-    public function toBeUppercase(): self
+    public function toBeUppercase(string $message = ''): self
     {
         return $this->assert(new Callback(
             static function (mixed $value): bool {
@@ -1436,75 +1462,75 @@ final class Expectation
                 return ctype_upper($subject);
             },
             'is uppercase',
-        ), SubjectRule::ReadableAsString);
+        ), SubjectRule::ReadableAsString, message: $message);
     }
 
-    public function toBeCamelCase(): self
+    public function toBeCamelCase(string $message = ''): self
     {
-        return $this->assert($this->caseConstraint('camelCase'), SubjectRule::ReadableAsString);
+        return $this->assert($this->caseConstraint('camelCase'), SubjectRule::ReadableAsString, message: $message);
     }
 
-    public function toBeKebabCase(): self
+    public function toBeKebabCase(string $message = ''): self
     {
-        return $this->assert($this->caseConstraint('kebab-case'), SubjectRule::ReadableAsString);
+        return $this->assert($this->caseConstraint('kebab-case'), SubjectRule::ReadableAsString, message: $message);
     }
 
-    public function toBeSnakeCase(): self
+    public function toBeSnakeCase(string $message = ''): self
     {
-        return $this->assert($this->caseConstraint('snake_case'), SubjectRule::ReadableAsString);
+        return $this->assert($this->caseConstraint('snake_case'), SubjectRule::ReadableAsString, message: $message);
     }
 
-    public function toBeStudlyCase(): self
+    public function toBeStudlyCase(string $message = ''): self
     {
-        return $this->assert($this->caseConstraint('StudlyCase'), SubjectRule::ReadableAsString);
+        return $this->assert($this->caseConstraint('StudlyCase'), SubjectRule::ReadableAsString, message: $message);
     }
 
     // ── Filesystem ───────────────────────────────────────────────
 
-    public function toBeDirectory(): self
+    public function toBeDirectory(string $message = ''): self
     {
-        return $this->assert(new DirectoryExists());
+        return $this->assert(new DirectoryExists(), message: $message);
     }
 
-    public function toBeReadableDirectory(): self
+    public function toBeReadableDirectory(string $message = ''): self
     {
         return $this->assert(new Callback(
             static fn(mixed $value): bool => (new DirectoryExists())->matches($value)
                 && is_string($value) && is_readable($value),
             'is a readable directory',
-        ));
+        ), message: $message);
     }
 
-    public function toBeWritableDirectory(): self
+    public function toBeWritableDirectory(string $message = ''): self
     {
         return $this->assert(new Callback(
             static fn(mixed $value): bool => (new DirectoryExists())->matches($value)
                 && is_string($value) && is_writable($value),
             'is a writable directory',
-        ));
+        ), message: $message);
     }
 
-    public function toBeFile(): self
+    public function toBeFile(string $message = ''): self
     {
-        return $this->assert(new FileExists());
+        return $this->assert(new FileExists(), message: $message);
     }
 
-    public function toBeReadableFile(): self
+    public function toBeReadableFile(string $message = ''): self
     {
         return $this->assert(new Callback(
             static fn(mixed $value): bool => (new FileExists())->matches($value)
                 && is_string($value) && is_readable($value),
             'is a readable file',
-        ));
+        ), message: $message);
     }
 
-    public function toBeWritableFile(): self
+    public function toBeWritableFile(string $message = ''): self
     {
         return $this->assert(new Callback(
             static fn(mixed $value): bool => (new FileExists())->matches($value)
                 && is_string($value) && is_writable($value),
             'is a writable file',
-        ));
+        ), message: $message);
     }
 
     // ── Collections ──────────────────────────────────────────────
@@ -1568,18 +1594,18 @@ final class Expectation
     /**
      * @param class-string $class
      */
-    public function toContainOnlyInstancesOf(string $class): self
+    public function toContainOnlyInstancesOf(string $class, string $message = ''): self
     {
-        return $this->assert(new TraversableContainsOnlyInstancesOf($class));
+        return $this->assert(new TraversableContainsOnlyInstancesOf($class), message: $message);
     }
 
-    public function toHaveCount(int $count): self
+    public function toHaveCount(int $count, string $message = ''): self
     {
-        return $this->assert(new HasCount($count));
+        return $this->assert(new HasCount($count), message: $message);
     }
 
     /** String length for strings, element count for everything countable. */
-    public function toHaveLength(int $length): self
+    public function toHaveLength(int $length, string $message = ''): self
     {
         // ✓ Pest 5.3.3 compares the length as equal: `3 matches expected 2.`
         if (is_string($this->value)) {
@@ -1587,13 +1613,13 @@ final class Expectation
                 static fn(mixed $value): bool => is_string($value) && mb_strlen($value) === $length,
                 sprintf('has length %d', $length),
                 static fn(mixed $value): string => sprintf('Failed asserting that %s matches expected %s.', PhpUnitExporter::export(is_string($value) ? mb_strlen($value) : $value), PhpUnitExporter::export($length)),
-            ));
+            ), message: $message);
         }
 
-        return $this->assert(new HasCount($length));
+        return $this->assert(new HasCount($length), message: $message);
     }
 
-    public function toHaveSameSize(mixed $expected): self
+    public function toHaveSameSize(mixed $expected, string $message = ''): self
     {
         if (!is_countable($expected) && !is_iterable($expected)) {
             Assert::fail('toHaveSameSize() expects a countable or iterable to compare against.');
@@ -1603,30 +1629,30 @@ final class Expectation
             ? count($expected)
             : count(iterator_to_array($expected, preserve_keys: false));
 
-        return $this->assert(new HasCount($size));
+        return $this->assert(new HasCount($size), message: $message);
     }
 
     /**
      * A dot in the key traverses nested arrays, per the spec; the
      * optional value is compared with toEqual semantics.
      */
-    public function toHaveKey(int|string $key, mixed $value = null): self
+    public function toHaveKey(int|string $key, mixed $value = Absent::Value, string $message = ''): self
     {
-        if (is_string($key) && str_contains($key, '.')) {
-            $checkValue = func_num_args() > 1;
+        $checkValue = $value !== Absent::Value;
 
+        if (is_string($key) && str_contains($key, '.')) {
             return $this->assert(new Callback(
                 static function (mixed $subject) use ($key, $value, $checkValue): bool {
                     [$found, $member] = self::dotGet($subject, $key);
 
                     return $found && (!$checkValue || (new IsEqual($value))->matches($member));
                 },
-                sprintf("has the key '%s'", $key) . (func_num_args() > 1 ? ' with the expected value' : ''),
-            ));
+                sprintf("has the key '%s'", $key) . ($checkValue ? ' with the expected value' : ''),
+            ), message: $message);
         }
 
         // ✓ Pest 5.3.3 negates the whole call: a key with another value is not "having" it.
-        if ($this->negated && func_num_args() > 1) {
+        if ($this->negated && $checkValue) {
             return $this->assertNegatedCompound(fn(): mixed => $this->toHaveKey($key, $value), sprintf("has the key '%s' with the expected value", $key));
         }
 
@@ -1635,10 +1661,10 @@ final class Expectation
             static fn(mixed $subject): bool => (new ArrayHasKey($key))->evaluate($subject, '', true) === true,
             'has the key ' . PhpUnitExporter::export($key),
             static fn(): string => sprintf('Failed asserting that an array has the key [%s]', $key),
-        ));
+        ), message: $message);
 
-        if (func_num_args() > 1 && is_array($this->value)) {
-            (new self($this->value[$key] ?? null))->toEqual($value);
+        if ($checkValue && is_array($this->value)) {
+            (new self($this->value[$key] ?? null))->toEqual($value, $message);
         }
 
         return $this;
@@ -1650,7 +1676,7 @@ final class Expectation
      *
      * @param array<array-key, mixed> $keys
      */
-    public function toHaveKeys(array $keys): self
+    public function toHaveKeys(array $keys, string $message = ''): self
     {
         if ($this->negated) {
             return $this->assertNoneFound($keys, function (int|string $key, mixed $value): array {
@@ -1664,33 +1690,33 @@ final class Expectation
 
         foreach ($keys as $key => $value) {
             if (is_int($key) && (is_string($value) || is_int($value))) {
-                $this->toHaveKey($value);
+                $this->toHaveKey($value, message: $message);
             } else {
-                $this->toHaveKey($key, $value);
+                $this->toHaveKey($key, $value, $message);
             }
         }
 
         return $this;
     }
 
-    public function toHaveCamelCaseKeys(): self
+    public function toHaveCamelCaseKeys(string $message = ''): self
     {
-        return $this->assert($this->keyCaseConstraint('camelCase'), SubjectRule::IsIterable);
+        return $this->assert($this->keyCaseConstraint('camelCase'), SubjectRule::IsIterable, message: $message);
     }
 
-    public function toHaveKebabCaseKeys(): self
+    public function toHaveKebabCaseKeys(string $message = ''): self
     {
-        return $this->assert($this->keyCaseConstraint('kebab-case'), SubjectRule::IsIterable);
+        return $this->assert($this->keyCaseConstraint('kebab-case'), SubjectRule::IsIterable, message: $message);
     }
 
-    public function toHaveSnakeCaseKeys(): self
+    public function toHaveSnakeCaseKeys(string $message = ''): self
     {
-        return $this->assert($this->keyCaseConstraint('snake_case'), SubjectRule::IsIterable);
+        return $this->assert($this->keyCaseConstraint('snake_case'), SubjectRule::IsIterable, message: $message);
     }
 
-    public function toHaveStudlyCaseKeys(): self
+    public function toHaveStudlyCaseKeys(string $message = ''): self
     {
-        return $this->assert($this->keyCaseConstraint('StudlyCase'), SubjectRule::IsIterable);
+        return $this->assert($this->keyCaseConstraint('StudlyCase'), SubjectRule::IsIterable, message: $message);
     }
 
     /**
@@ -1698,7 +1724,7 @@ final class Expectation
      *
      * @param array<array-key, mixed> $array
      */
-    public function toMatchArray(array $array): self
+    public function toMatchArray(array $array, string $message = ''): self
     {
         return $this->assert(new Callback(
             static function (mixed $subject) use ($array): bool {
@@ -1709,7 +1735,7 @@ final class Expectation
             },
             'matches the array ' . Exporter::export($array),
             static fn(mixed $subject): string => self::matchFailure($subject, $array, 'an array has a key', 'Failed asserting that an array matches the array ' . Exporter::export($array) . '.'),
-        ));
+        ), message: $message);
     }
 
     // ── Objects ──────────────────────────────────────────────────
@@ -1717,18 +1743,18 @@ final class Expectation
     /**
      * @param non-empty-string $property
      */
-    public function toHaveProperty(string $property, mixed $value = null): self
+    public function toHaveProperty(string $property, mixed $value = Absent::Value, string $message = ''): self
     {
-        if (func_num_args() > 1) {
+        if ($value !== Absent::Value) {
             return $this->assert(new Callback(
                 static fn(mixed $subject): bool => is_object($subject)
                     && property_exists($subject, $property)
                     && (new IsEqual($value))->matches($subject->{$property}),
                 sprintf("has the property '%s' with the expected value", $property),
-            ));
+            ), message: $message);
         }
 
-        return $this->assert(new ObjectHasProperty($property));
+        return $this->assert(new ObjectHasProperty($property), message: $message);
     }
 
     /**
@@ -1736,7 +1762,7 @@ final class Expectation
      *
      * @param array<array-key, mixed> $properties
      */
-    public function toHaveProperties(array $properties): self
+    public function toHaveProperties(array $properties, string $message = ''): self
     {
         if ($this->negated) {
             return $this->assertNegatedCompound(
@@ -1763,7 +1789,7 @@ final class Expectation
 
         foreach ($properties as $key => $value) {
             if (is_int($key) && is_string($value) && $value !== '') {
-                $this->toHaveProperty($value);
+                $this->toHaveProperty($value, message: $message);
 
                 continue;
             }
@@ -1774,7 +1800,7 @@ final class Expectation
                 Assert::fail('toHaveProperties() received an empty property name.');
             }
 
-            $this->toHaveProperty($name, $value);
+            $this->toHaveProperty($name, $value, $message);
         }
 
         return $this;
@@ -1785,7 +1811,7 @@ final class Expectation
      *
      * @param array<array-key, mixed> $object
      */
-    public function toMatchObject(array $object): self
+    public function toMatchObject(array $object, string $message = ''): self
     {
         return $this->assert(new Callback(
             static function (mixed $subject) use ($object): bool {
@@ -1796,7 +1822,7 @@ final class Expectation
             },
             'matches the object ' . Exporter::export($object),
             static fn(mixed $subject): string => self::matchFailure(is_object($subject) ? get_object_vars($subject) : $subject, $object, 'an object has a property', 'Failed asserting that an object matches the object ' . Exporter::export($object) . '.'),
-        ));
+        ), message: $message);
     }
 
     // ── Exceptions ───────────────────────────────────────────────
@@ -1812,8 +1838,12 @@ final class Expectation
      *
      * @param Closure|class-string<Throwable>|non-empty-string|Throwable $exception
      */
-    public function toThrow(Closure|string|Throwable $exception, ?string $message = null): self
+    public function toThrow(Closure|string|Throwable $exception, ?string $exceptionMessage = null, string $message = ''): self
     {
+        if ($message === '') {
+            $message = $this->message;
+        }
+
         if (!$this->value instanceof Closure) {
             Assert::fail('toThrow() expects the expectation value to be a closure.');
         }
@@ -1829,7 +1859,7 @@ final class Expectation
             ($this->value)();
         } catch (Throwable $thrown) {
             if ($this->negated) {
-                if ($this->matchesThrown($thrown, $exception, $message)) {
+                if ($this->matchesThrown($thrown, $exception, $exceptionMessage)) {
                     Assert::fail($this->opposite($this->value));
                 }
 
@@ -1838,7 +1868,7 @@ final class Expectation
                 return $this;
             }
 
-            $this->assertThrown($thrown, $exception, $message);
+            $this->assertThrown($thrown, $exception, $exceptionMessage, $message);
 
             if ($inspect instanceof Closure) {
                 $inspect($thrown);
@@ -1853,8 +1883,10 @@ final class Expectation
             return $this;
         }
 
-        // ✓ Pest 5.3.3's words.
-        Assert::fail('Exception [' . ($exception instanceof Throwable ? $exception::class : $exception) . '] not thrown.');
+        // ✓ Pest 5.3.3's words, after the test's own message as Pest 5.4.0 puts it.
+        $failure = 'Exception [' . ($exception instanceof Throwable ? $exception::class : $exception) . '] not thrown.';
+
+        Assert::fail($message === '' ? $failure : $message . "\n" . $failure);
     }
 
     /**
@@ -1884,17 +1916,17 @@ final class Expectation
             || (interface_exists($exception) && !in_array(Quirk::ThrowInterfaceAsMessage, self::$quirks, true));
     }
 
-    private function matchesThrown(Throwable $thrown, string|Throwable $exception, ?string $message): bool
+    private function matchesThrown(Throwable $thrown, string|Throwable $exception, ?string $exceptionMessage): bool
     {
         if ($exception instanceof Throwable) {
-            return $thrown instanceof $exception && $thrown->getMessage() === ($message ?? $exception->getMessage());
+            return $thrown instanceof $exception && $thrown->getMessage() === ($exceptionMessage ?? $exception->getMessage());
         }
 
         if ($this->namesAType($exception)) {
-            return $thrown instanceof $exception && ($message === null || str_contains($thrown->getMessage(), $message));
+            return $thrown instanceof $exception && ($exceptionMessage === null || str_contains($thrown->getMessage(), $exceptionMessage));
         }
 
-        return str_contains($thrown->getMessage(), $message ?? $exception);
+        return str_contains($thrown->getMessage(), $exceptionMessage ?? $exception);
     }
 
     /**
@@ -1935,24 +1967,26 @@ final class Expectation
         return $this;
     }
 
-    private function assertThrown(Throwable $thrown, string|Throwable $exception, ?string $message): void
+    private function assertThrown(Throwable $thrown, string|Throwable $exception, ?string $exceptionMessage, string $message): void
     {
         if ($exception instanceof Throwable) {
-            Assert::assertInstanceOf($exception::class, $thrown);
-            Assert::assertSame($message ?? $exception->getMessage(), $thrown->getMessage());
+            Assert::assertInstanceOf($exception::class, $thrown, $message);
+            Assert::assertSame($exceptionMessage ?? $exception->getMessage(), $thrown->getMessage(), $message);
 
             return;
         }
 
         if ($this->namesAType($exception)) {
-            Assert::assertInstanceOf($exception, $thrown);
+            Assert::assertInstanceOf($exception, $thrown, $message);
         } else {
             // A bare string is a message fragment, per the spec.
-            $message ??= $exception;
+            $exceptionMessage ??= $exception;
         }
 
-        if ($message !== null && !str_contains($thrown->getMessage(), $message)) {
-            Assert::fail('The exception message "' . $thrown->getMessage() . '" does not contain "' . $message . '".');
+        if ($exceptionMessage !== null && !str_contains($thrown->getMessage(), $exceptionMessage)) {
+            $failure = 'The exception message "' . $thrown->getMessage() . '" does not contain "' . $exceptionMessage . '".';
+
+            Assert::fail($message === '' ? $failure : $message . "\n" . $failure);
         }
 
         Assert::assertThat(true, new IsTrue()); // count the successful expectation
@@ -2015,10 +2049,14 @@ final class Expectation
      * The failure of a negated matcher whose positive form held, as Pest
      * 5.3.3 writes it: the value shortened, the matcher's name in words,
      * each argument exported whole, `Expecting […] not to have key 'a'.`
+     * $called names the matcher when it is not a `to…` frame of this
+     * object: a custom matcher runs through __call.
+     *
+     * @param ?array{string, list<mixed>} $called
      */
-    private function opposite(mixed $subject): string
+    private function opposite(mixed $subject, ?array $called = null): string
     {
-        [$matcher, $arguments] = $this->calledMatcher();
+        [$matcher, $arguments] = $called ?? $this->calledMatcher();
 
         return sprintf(
             'Expecting %s not %s %s.',
@@ -2074,7 +2112,7 @@ final class Expectation
      * matcher so the refusal happens before LogicalNot is applied, and
      * so ->each refuses per item without walking the value twice.
      */
-    private function assert(Constraint $constraint, ?SubjectRule $requires = null): self
+    private function assert(Constraint $constraint, ?SubjectRule $requires = null, string $message = ''): self
     {
         $applied = $this->negated ? new LogicalNot($constraint) : $constraint;
 
@@ -2082,7 +2120,7 @@ final class Expectation
             $this->refuse($subject, $requires);
 
             try {
-                Assert::assertThat($subject, $applied);
+                Assert::assertThat($subject, $applied, $message !== '' ? $message : $this->message);
             } catch (AssertionFailedError $failure) {
                 // ✓ Pest 5.3.3 words a negation itself: `Expecting 'a' not to be 'a'.`
                 throw $this->negated ? new AssertionFailedError($this->opposite($subject)) : $failure;
@@ -2228,7 +2266,7 @@ final class Expectation
     /** A fresh expectation on the same value, negating the next matcher. */
     private function negate(): self
     {
-        $negated              = new self($this->value);
+        $negated              = new self($this->value, $this->message);
         $negated->negated     = true;
         $negated->spread      = $this->spread;
         $negated->root        = $this->root;
@@ -2264,6 +2302,15 @@ final class Expectation
 
         if (is_array($subject) && array_key_exists($name, $subject)) {
             return $subject[$name];
+        }
+
+        // A property served through __get: property_exists() is false for
+        // it, so it read as null. `??` asks __isset and then __get, as
+        // Pest 5.4.0's retrieve() does: `expect($response)->headers`.
+        $served = is_object($subject) ? $subject->{$name} ?? null : null;
+
+        if ($served !== null) {
+            return $served;
         }
 
         if ($subject instanceof ArrayAccess && $subject->offsetExists($name)) {

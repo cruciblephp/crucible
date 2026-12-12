@@ -171,11 +171,12 @@ if (!\function_exists('dataset')) {
 if (!\function_exists('expect')) {
     /**
      * Typed for the analyser by ExpectFunctionReturnTypeExtension (D-128):
-     * `Expectation<typeof $value>`.
+     * `Expectation<typeof $value>`. $message is shown on a failure of any
+     * matcher on the value that is not given its own (D-221).
      */
-    function expect(mixed $value = null): Expectation
+    function expect(mixed $value = null, string $message = ''): Expectation
     {
-        return new Expectation($value);
+        return new Expectation($value, $message);
     }
 }
 
