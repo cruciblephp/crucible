@@ -316,7 +316,7 @@ final readonly class SourceRewriter
     {
         $span = CallSpan::at($tokens, $count, $name);
 
-        if ($span === null) {
+        if (!$span instanceof CallSpan) {
             return null;
         }
 

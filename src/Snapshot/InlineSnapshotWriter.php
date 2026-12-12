@@ -148,7 +148,7 @@ final class InlineSnapshotWriter
 
         $span = CallSpan::at($tokens, $count, $name);
 
-        if ($span === null) {
+        if (!$span instanceof CallSpan) {
             return $source;
         }
 

@@ -152,7 +152,7 @@ final readonly class CompositeEqualsPattern
     {
         $span = CallSpan::at($tokens, $count, $name);
 
-        if ($span === null || count($span->commas) !== 1) {
+        if (!$span instanceof CallSpan || count($span->commas) !== 1) {
             return null;
         }
 
