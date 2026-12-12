@@ -9,9 +9,9 @@ suites, engineered like the best runners of other ecosystems.**
 
 ## Versioning and the v2 direction
 
-**v1 is in maintenance: bug fixes only.** The `v1` branch (also published as `1.x`) carries the
-maintenance releases; `main` carries the v2 work, which ships as pre-releases until 2.0 is
-stable. No new features land on the 1.x line.
+**v2 is the current line.** `main` carries it, and v2.0.0 is the stable release. **v1 is in
+maintenance: bug fixes only.** The `v1` branch (also published as `1.x`) carries its
+maintenance releases; no new features land there.
 
 **v1's drop-in mode was a proof, not a direction.** To show that one engine could run
 real suites unchanged (Monolog, phpcpd, a Laravel app), v1 stands in for PHPUnit and
@@ -19,20 +19,14 @@ Mockery: it aliases their class names whenever the real package is absent. That 
 the engine. It is also Crucible deciding, from what is installed, to occupy other
 projects' namespaces, and that is not how Crucible should work with them.
 
-**v2 is in pre-release, and it breaks that on purpose.** The v2 line ships as pre-releases
-on `main`; `v2.0.0-beta.3` is the current one, and `v2.0.0-beta.1` was the first. Crucible
-claims a foreign name only when
-`crucible.php` declares it, and only for code the project cannot edit, such as a framework
-whose base class names PHPUnit's TestCase. Nothing is written to `vendor/`. The project's
-own tests import Crucible's names; a suite that needs real PHPUnit or Pest can keep them,
-and Crucible runs the real binary and folds its results into the same run, as it already
-does for a JavaScript suite. 2.0 is that break and the core's interfaces. Markdown test
-documents have begun on 2.x (D-208, D-210, D-211): a `.crucible.md` is a dialect file,
-`crucible.md` is its scope, and one document holds several test files. The JavaScript tier
-is runner-agnostic (D-212). The documentation-sample runner (a `text` block as the
-assertion), the result cache and editor clients remain later decisions.
-[WORKING.md](WORKING.md) holds the direction, the measurements and the open questions;
-[DESIGN.md](DESIGN.md) holds the binding decisions.
+**v2 breaks that on purpose.** Crucible claims a foreign name only when `crucible.php`
+declares it, and only for code the project cannot edit, such as a framework whose base class
+names PHPUnit's TestCase. Nothing is written to `vendor/`. The project's own tests import
+Crucible's names; `crucible migrate-names` rewrites them, and `crucible doctor` reports what
+still names a foreign one. Tests can be written in Markdown (D-208, D-210, D-211): a
+`.crucible.md` is a dialect file, `crucible.md` is its scope, and one document holds several
+test files. The JavaScript tier is runner-agnostic (D-212). [DESIGN.md](DESIGN.md) holds the
+binding decisions, and [RELEASE.md](RELEASE.md) what shipped.
 
 ```bash
 composer require --dev cruciblephp/crucible
@@ -199,7 +193,6 @@ test saw return `null`, fails the run with the value. What every function receiv
 | `crucible manual` | All of it, in the terminal |
 | [MANUAL.md](MANUAL.md) | The same document, on the web |
 | [HELP.md](HELP.md) | Every command-line option |
-| [WORKING.md](WORKING.md) | The v2 direction, measurements and open questions (working notes, not a contract) |
 | [examples/](examples) | Executable examples, run by the suite |
 | [RELEASE.md](RELEASE.md) | What shipped, traced to its decision record |
 | [DESIGN.md](DESIGN.md) | Why each thing is the way it is |

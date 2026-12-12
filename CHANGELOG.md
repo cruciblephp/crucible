@@ -2,6 +2,31 @@
 
 Every release, as it ships. RELEASE.md is the full record of what shipped, each entry traced to its decision record.
 
+## v2.0.0 — 2026-12-12
+
+The stable release of the 2.0 line: the break of beta.1, the Markdown documents of beta.2, the
+fixes of beta.3, and six more fixes. No new features.
+
+- A negated custom matcher runs its positive form and passes only when that fails, as Pest
+  does; `->not` before an `extend()` matcher was dropped. D-220
+- Every value matcher takes Pest's last `string $message`, shown above the failure; `toThrow()`
+  takes Pest's names, `$exceptionMessage` then `$message`; `expect($value, $message)` shows its
+  message on a failure of a matcher given none. D-221
+- A member served through `__get` reads as its value, as Pest's `retrieve()` reads it. D-222
+- Coverage drops the line Xdebug reports past a file's last, which counted as covered whenever
+  the file loaded inside a test. D-223
+- `--observe-types` rewrites a string holding a lone bracket, which broke every test loading the
+  file. D-224
+- `--observe-types` reads a template inherited from an interface as a template, and leaves a
+  quoted literal as written. D-225
+- The working notes (`WORKING.md`) are removed. What they proposed beyond 2.0, the result cache's
+  reuse of passes, suites orchestrated on the real PHPUnit or Pest binary, markers, stamped
+  pages and redundant-test reports, is not part of 2.0. `DESIGN.md` holds the decisions.
+- The same fixes shipped to the 1.x line on `v1` and `1.x`
+- Full gate: 2187 tests, 2130 passed, 0 failed, 56 skipped (oracles), 1 untested (pcov, run in
+  its own CI job); Pint, Rector, PHPStan max+strict, the canary, and probe 28 against Pest 5.4.0
+  clean
+
 ## v2.0.0-beta.3 — 2026-12-12
 
 The third pre-release of the 2.0 line: fixes measured against PHPUnit 13.4.7 and Pest 5.1.1, and the

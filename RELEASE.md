@@ -1,6 +1,6 @@
 # Crucible PHP — Released capability
 
-_As of 2026-12-12 (D-001..D-219, 2.0.0-beta.3). Every entry traces to a `DESIGN.md` decision
+_As of 2026-12-12 (D-001..D-225, 2.0.0). Every entry traces to a `DESIGN.md` decision
 record (D-0xx), written before merge. This file is the record of what **shipped** — which is
 now everything that was scoped; `DESIGN.md` holds the reasoning._
 
@@ -11,6 +11,37 @@ copied from it or from any other project. Sole copyright over every line is a pr
 invariant.
 
 ---
+
+## v2.0.0 — 2026-12-12
+
+The stable release of the 2.0 line. It is beta.3 with six fixes, measured against Pest 5.4.0 and
+Xdebug; the break of beta.1 and the Markdown documents of beta.2 are unchanged.
+
+- **A negated custom matcher.** D-220: a matcher added with `extend()` runs in its positive form
+  under `->not` and passes only when that fails, as Pest's `OppositeExpectation::__call` does. It
+  ran un-negated, so `expect('served')->not->toBeServed()` passed while `toBeServed` held.
+- **The test's own message.** D-221: the 77 value matchers Pest gives a last `string $message`
+  take it at Pest's position, shown on its own line above the failure. `toHaveKey()` and
+  `toHaveProperty()` tell an omitted value by `Absent::Value`; `toThrow()` takes Pest's names,
+  `$exceptionMessage` then `$message`. `expect($value, $message)` shows its message on a failure
+  of a matcher given none, where Pest drops it; MANUAL.md lists the difference.
+- **Magic members.** D-222: a member served through `__get` reads as its value; it read as null.
+- **Coverage past a file's end.** D-223: Xdebug reports a file's implicit return one line past
+  its last, executed whenever the file loads inside a test. The line map drops every line past the
+  last one holding anything, so a file required inside its test measures as one loaded before.
+- **`--observe-types`.** D-224: brackets are matched by token id, so a string holding a lone
+  bracket no longer breaks the rewrite. D-225: a template inherited from an interface is read as
+  a template, and a quoted literal is left as written; only phpdocs a call contradicts are
+  reported.
+- **What 2.0 is not.** The working notes are removed. Their later proposals (reusing passes from
+  the result cache, suites orchestrated on the real PHPUnit or Pest binary, markers, stamped
+  pages, `crucible redundant`) are not part of 2.0; markers and stamped pages belonged to the
+  documentation-sample model that D-208 replaced.
+- **The full gate.** Pint, Rector, PHPStan max+strict, the canary, probe 28 and `php crucible`
+  are clean: 2187 tests, 2130 passed, 0 failed, 56 skipped (oracles), 1 untested (the pcov driver,
+  run in its own CI job).
+
+The same fixes ship to the 1.x line on `v1` and `1.x`. `DESIGN.md` holds D-220..D-225.
 
 ## v2.0.0-beta.3 — 2026-12-12
 
