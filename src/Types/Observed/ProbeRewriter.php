@@ -14,7 +14,7 @@ use PhpToken;
 
 use function array_values;
 use function count;
-use function in_array;
+use function ord;
 use function preg_match;
 
 /**
@@ -86,11 +86,11 @@ final class ProbeRewriter
         $close = $this->matching($this->find($next, '('));
         $body  = $close + 1;
 
-        while ($this->tokens[$body]->text !== '{' && $this->tokens[$body]->text !== ';') {
+        while (!$this->isChar($body, '{') && !$this->isChar($body, ';')) {
             $body++;
         }
 
-        if ($this->tokens[$body]->text === ';') {
+        if ($this->isChar($body, ';')) {
             return $body;
         }
 
@@ -125,11 +125,11 @@ final class ProbeRewriter
             if ($token->is(T_FUNCTION)) {
                 $body = $this->matching($this->find($k, '(')) + 1;
 
-                while ($this->tokens[$body]->text !== '{' && $this->tokens[$body]->text !== ';') {
+                while (!$this->isChar($body, '{') && !$this->isChar($body, ';')) {
                     $body++;
                 }
 
-                $k = $this->tokens[$body]->text === '{' ? $this->matching($body) : $body;
+                $k = $this->isChar($body, '{') ? $this->matching($body) : $body;
 
                 continue;
             }
@@ -140,7 +140,7 @@ final class ProbeRewriter
 
             $start = $this->significant($k + 1);
 
-            if ($this->tokens[$start]->text === ';') {
+            if ($this->isChar($start, ';')) {
                 continue;
             }
 
@@ -156,13 +156,11 @@ final class ProbeRewriter
         $depth = 0;
 
         for ($k = $from; ; $k++) {
-            $text = $this->tokens[$k]->text;
-
-            if (in_array($text, ['(', '[', '{'], true) || $this->tokens[$k]->is([T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])) {
+            if ($this->opens($k)) {
                 $depth++;
-            } elseif (in_array($text, [')', ']', '}'], true)) {
+            } elseif ($this->closes($k)) {
                 $depth--;
-            } elseif ($text === ';' && $depth === 0) {
+            } elseif ($depth === 0 && $this->isChar($k, ';')) {
                 return $k;
             }
         }
@@ -177,9 +175,9 @@ final class ProbeRewriter
         return $from;
     }
 
-    private function find(int $from, string $text): int
+    private function find(int $from, string $char): int
     {
-        while ($this->tokens[$from]->text !== $text) {
+        while (!$this->isChar($from, $char)) {
             $from++;
         }
 
@@ -191,13 +189,33 @@ final class ProbeRewriter
         $depth = 0;
 
         for ($k = $open; ; $k++) {
-            $text = $this->tokens[$k]->text;
-
-            if (in_array($text, ['(', '[', '{'], true) || $this->tokens[$k]->is([T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES])) {
+            if ($this->opens($k)) {
                 $depth++;
-            } elseif ((in_array($text, [')', ']', '}'], true)) && --$depth === 0) {
+            } elseif ($this->closes($k) && --$depth === 0) {
                 return $k;
             }
         }
+    }
+
+    private function opens(int $k): bool
+    {
+        return $this->isChar($k, '(') || $this->isChar($k, '[') || $this->isChar($k, '{')
+            || $this->tokens[$k]->is([T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES]);
+    }
+
+    private function closes(int $k): bool
+    {
+        return $this->isChar($k, ')') || $this->isChar($k, ']') || $this->isChar($k, '}');
+    }
+
+    /**
+     * The token is the one-character token $char, by its id. Its text
+     * is not enough: in `" CHECK ({$c})"` the piece of the string after
+     * the `}` is a T_ENCAPSED_AND_WHITESPACE whose text is `)`, and
+     * matching it closed a bracket nothing had opened.
+     */
+    private function isChar(int $k, string $char): bool
+    {
+        return $this->tokens[$k]->id === ord($char);
     }
 }
