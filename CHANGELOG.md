@@ -2,6 +2,33 @@
 
 Every release, as it ships. RELEASE.md is the full record of what shipped, each entry traced to its decision record.
 
+## v2.0.0-beta.3 — 2026-12-12
+
+The third pre-release of the 2.0 line: fixes measured against PHPUnit 13.4.7 and Pest 5.1.1, and the
+code clones left in `src/` folded into one home each. No new features.
+
+- `toContain` picks substring or membership per subject and `toContainEqual` declines a non-iterable,
+  as Pest does: 88 rows on both engines, 54 disagreeing before, 0 after. D-215
+- Under `--reproducible`, Crap4J's `<timestamp>` and the coverage XML's `<build time>` take the run's
+  clock, so two runs of the same code write the same bytes. D-216
+- Clover, OpenClover and Crap4J are PHPUnit's documents line for line: methods returning by
+  reference or named with a keyword are reported, a one-line method keeps its own brace, a method
+  is covered when all of it ran, and numbers print as PHPUnit prints them. D-217
+- A timed-out command gate ends its whole process tree (SIGTERM, then SIGKILL after one second)
+  and gives its verdict at the deadline. D-218
+- A run that cannot proceed exits 2, as PHPUnit does: an unknown option, an option missing its
+  value, a bad `--order-by`, a missing or unloadable configuration file, and a `--bootstrap` that is
+  not there, which was skipped without a word. D-219
+- Fixed `AtomicFile` raising a warning when a path component is a file
+- Tests and conformance scripts remove the scratch directories they make, through one
+  `TemporaryTree` that never follows a link; a full run had left 1,365 `crucible-*` directories
+- `src/` clones measured by phpcpd: 45 to none; conformance clones: 10 to none asserted
+- HELP.md's exit codes, its broken tables and the CLI ledger's PHPUnit 13.4.8 options; `Quirk`
+  says what a bug is, what a quirk is, and what is neither
+- The same fixes shipped to the 1.x line as v1.5.2
+- Full gate: 2168 tests, 2112 passed, 0 failed, 55 skipped (oracles), 1 untested (pcov, run in
+  its own CI job); Pint, Rector, PHPStan max+strict, and the canary clean
+
 ## v2.0.0-beta.2 — 2026-12-06
 
 The second pre-release of the 2.0 line: Markdown documents, the document's identity across the

@@ -20,7 +20,7 @@ the engine. It is also Crucible deciding, from what is installed, to occupy othe
 projects' namespaces, and that is not how Crucible should work with them.
 
 **v2 is in pre-release, and it breaks that on purpose.** The v2 line ships as pre-releases
-on `main`; `v2.0.0-beta.2` is the current one, and `v2.0.0-beta.1` was the first. Crucible
+on `main`; `v2.0.0-beta.3` is the current one, and `v2.0.0-beta.1` was the first. Crucible
 claims a foreign name only when
 `crucible.php` declares it, and only for code the project cannot edit, such as a framework
 whose base class names PHPUnit's TestCase. Nothing is written to `vendor/`. The project's

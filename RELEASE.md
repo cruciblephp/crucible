@@ -1,6 +1,6 @@
 # Crucible PHP — Released capability
 
-_As of 2026-12-06 (D-001..D-214, 2.0.0-beta.2). Every entry traces to a `DESIGN.md` decision
+_As of 2026-12-12 (D-001..D-219, 2.0.0-beta.3). Every entry traces to a `DESIGN.md` decision
 record (D-0xx), written before merge. This file is the record of what **shipped** — which is
 now everything that was scoped; `DESIGN.md` holds the reasoning._
 
@@ -11,6 +11,44 @@ copied from it or from any other project. Sole copyright over every line is a pr
 invariant.
 
 ---
+
+## v2.0.0-beta.3 — 2026-12-12
+
+The third pre-release of the 2.0 line. It fixes what was measured against PHPUnit 13.4.7 and Pest
+5.1.1, and folds the code clones left in `src/` into one home each. No new features.
+
+- **Pest's contain matchers.** D-215: `toContain` admits a string or an iterable, reads its needle
+  in a string through `stringify()`, and picks substring or membership per subject;
+  `toContainEqual` declines any non-iterable before any needle. Measured side by side on both
+  engines: 88 rows, 54 disagreeing before, 0 after.
+- **Reproducible coverage documents.** D-216: under `--reproducible`, Crap4J's `<timestamp>` and the
+  coverage XML's `<build time>` take the instant the run's clock gives, as Clover and Cobertura
+  already did.
+- **PHPUnit's coverage documents, line for line.** D-217: probe 31 compares whole Clover,
+  OpenClover and Crap4J documents with PHPUnit 13.4.7, where 252 lines differed. Methods that
+  return by reference or are named with a keyword are reported; a method ends on its own closing
+  brace; a method is covered when all of it ran; rows come in line order; each OpenClover package
+  carries its own totals; numbers print as PHPUnit prints them; Crap4J's `<project/>` is empty.
+- **A timed-out gate ends what it started.** D-218: the command's whole process tree gets SIGTERM,
+  then SIGKILL after a one-second grace, and the verdict comes at the deadline rather than when
+  the command chooses to exit. Windows keeps `proc_terminate()`.
+- **A run that cannot proceed exits 2.** D-219: an unknown option, an option missing its value, a
+  bad `--order-by`, and a configuration file that is missing or does not load exit 2, as PHPUnit
+  does and HELP.md says. A `--bootstrap` that is not there is refused with PHPUnit's words; it was
+  skipped without a word. An unknown `--testsuite` stays 1, as PHPUnit's.
+- **Tidier tests.** `AtomicFile` answers a `mkdir` failure without a warning. Tests and conformance
+  scripts remove their scratch directories through one `TemporaryTree` (tests) and
+  `remove_tree()` (conformance), which never follow a link and clear git's read-only bit; a full
+  run had left 1,365 `crucible-*` directories behind, and now leaves none.
+- **Each thing said once.** phpcpd on `src/` goes from 45 clones to none, and on `conformance/`
+  from 10 to none asserted; deliberate parallels are marked with their reason.
+- **Documentation.** HELP.md's exit codes and broken tables, the CLI ledger's four PHPUnit 13.4.8
+  options, and `Quirk`'s definition of a bug, a quirk, and neither.
+- **The full gate.** Pint, Rector, PHPStan max+strict, the canary and `php crucible` are clean: 2168
+  tests, 2112 passed, 0 failed, 55 skipped (oracles), 1 untested (the pcov driver, run in its own
+  CI job).
+
+The same fixes ship to the 1.x line as v1.5.2. `DESIGN.md` holds D-215..D-219.
 
 ## v2.0.0-beta.2 — 2026-12-06
 
