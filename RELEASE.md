@@ -1,6 +1,6 @@
 # Crucible PHP — Released capability
 
-_As of 2026-11-30 (D-001..D-199, 1.5.1). Every entry traces to a `DESIGN.md` decision
+_As of 2026-12-12 (D-001..D-199, 1.5.2). Every entry traces to a `DESIGN.md` decision
 record (D-0xx), written before merge. This file is the record of what **shipped** — which is
 now everything that was scoped; `DESIGN.md` holds the reasoning._
 
@@ -11,6 +11,33 @@ copied from it or from any other project. Sole copyright over every line is a pr
 invariant.
 
 ---
+
+## v1.5.2 — 2026-12-12
+
+The second maintenance release: the fixes carried back from the v2 work, where they are D-215 to
+D-219 (v2.0.0-beta.3). No new features.
+
+- **Pest's contain matchers.** `toContain` admits a string or an iterable, reads its needle in a
+  string through `stringify()`, and picks substring or membership per subject; `toContainEqual`
+  declines any non-iterable before any needle. Measured side by side on both engines: 88 rows, 54
+  disagreeing before, 0 after.
+- **Reproducible coverage documents.** Under `--reproducible`, Crap4J's `<timestamp>` and the
+  coverage XML's `<build time>` take the run's clock, as Clover and Cobertura already did.
+- **PHPUnit's coverage documents, line for line.** Clover, OpenClover and Crap4J are compared whole
+  with PHPUnit 13.4.7: methods that return by reference or are named with a keyword are reported, a
+  method ends on its own closing brace, a method is covered when all of it ran, rows come in line
+  order, and numbers print as PHPUnit prints them.
+- **A timed-out gate ends what it started.** The command's whole process tree gets SIGTERM, then
+  SIGKILL after a one-second grace, and the verdict comes at the deadline.
+- **A run that cannot proceed exits 2,** as PHPUnit does and HELP.md says: an unknown option, an
+  option missing its value, a bad `--order-by`, and a missing or unloadable configuration file. A
+  `--bootstrap` that is not there is refused; it was skipped without a word.
+- **`AtomicFile` answers a `mkdir` failure without a warning,** and its test no longer leaves a
+  temporary directory behind.
+- **Documentation.** HELP.md's exit codes and broken tables, and the CLI ledger's four PHPUnit
+  13.4.8 options.
+- **The gate.** 2083 tests, 2029 passed, 0 failed, 53 skipped (oracles), 1 untested (coverage
+  driver).
 
 ## v1.5.1 — 2026-11-30
 

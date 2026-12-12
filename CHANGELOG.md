@@ -2,6 +2,19 @@
 
 Every release, as it ships. RELEASE.md is the full record of what shipped, each entry traced to its decision record.
 
+## v1.5.2 — 2026-12-12
+
+The second maintenance release: the fixes carried back from the v2 work (v2.0.0-beta.3). No new features.
+
+- Fixed `toContain` to pick substring or membership per subject and `toContainEqual` to decline a non-iterable, as Pest 5.1.1 does: 88 rows on both engines, 54 disagreeing before, 0 after
+- Fixed Crap4J's `<timestamp>` and the coverage XML's `<build time>` reading the wall clock under `--reproducible`; both take the run's clock, as Clover and Cobertura do
+- Fixed Clover, OpenClover and Crap4J to be PHPUnit 13.4.7's documents line for line: methods returning by reference or named with a keyword are reported, a one-line method keeps its own brace, a method is covered when all of it ran, and numbers print as PHPUnit prints them
+- Fixed a timed-out command gate leaving what it started running and waiting for the command to exit; its whole process tree is ended at the deadline
+- Fixed a run that cannot proceed exiting 1: an unknown option, an option missing its value, a bad `--order-by`, and a missing or unloadable configuration file exit 2, as PHPUnit does; a missing `--bootstrap` is refused, where it was skipped without a word
+- Fixed `AtomicFile` raising a warning when a path component is a file, and its test leaving a temporary directory behind
+- Corrected HELP.md's exit codes and broken tables, and recorded PHPUnit 13.4.8's four new options in the CLI ledger
+- The comparison probes share their skips, commands and two-way drift
+
 ## v1.5.1 — 2026-11-30
 
 The first maintenance release: the fixes carried back from the v2 work. No new features.
