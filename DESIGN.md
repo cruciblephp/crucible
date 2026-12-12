@@ -8705,3 +8705,61 @@ entry:
 ✓ `tests/unit/CLI/RefusedRun.crucible.md`, 7 tests; with the source reverted, the six refusals
 fail (exit 1) and the unknown suite passes. `conformance/cli/run.php`: 45 cases, every snapshot
 holds.
+
+### D-220: a negated custom matcher fails when it holds
+
+A matcher added with `extend()` runs through `__call`, which ran the extension without reading
+`$this->negated`: `expect('served')->not->toBeServed()` passed while `toBeServed` held, a false
+green. Pest 5.4.0's `OppositeExpectation::__call` runs the positive form and inverts whether it
+threw; Crucible now does the same. The negation is cleared before the extension runs, so a body
+that asserts on `$this` (`return $this->toBe('served')`) runs positive, as one that builds its own
+`expect()` already did. A positive form that fails is a pass; one that holds fails in Pest's words,
+`Expecting 'served' not to be served .`, the arguments exported as for any matcher.
+
+| call, `toBeServed` holding for `'served'` | Pest 5.4.0 | before |
+|---|---|---|
+| `expect('served')->not->toBeServed()` | fails | passed |
+| `expect('x')->not->toBeServed()` | passes | failed |
+| `expect('served')->not->toBeServedChained()` | fails | failed, as a toBe |
+
+**Rejected: refusing the call.** A negated extension has one answer the incumbent gives, and it is
+neither wrong nor a quirk; refusing it would refuse working Pest suites.
+
+✓ `tests/unit/Dialect/NegatedExtension.crucible.md`, 3 tests; with the source reverted, all 3 fail.
+
+### D-221: a failure shows the message the test gave it
+
+Pest's value matchers take a last `string $message`, 77 of them in Pest 5.4.0, shown on its own line
+above the failure. Crucible's took none, so PHP dropped it: `->toBe(2, 'MSG')` failed without
+`MSG`. Every one of the 77 takes it now, at Pest's position. `assert()` hands it to `assertThat()`,
+as Pest's matchers do. A negated failure is worded by Pest itself, with the message among the
+exported arguments (`Expecting 1 not to be 1 'MSG4'.`), and so is Crucible's.
+
+- **`toHaveKey()` and `toHaveProperty()`** told a given value from an omitted one by
+  `func_num_args()`, which counts a skipped argument once a later one is named:
+  `toHaveKey('a', message: 'm')` would have checked the key's value against null. Their default is
+  `Absent::Value`, as Pest's is `new Any`.
+- **`toThrow()`** takes Pest's names, `$exceptionMessage` second and `$message` third. A named
+  `message:` argument meant the exception's message here and the test's in Pest; it means the
+  test's now.
+- **`expect($value, $message)`.** Pest's `expect()` takes one argument and drops the second.
+  Crucible's takes it and shows it on a failure of any matcher on that value not given its own, and
+  on members read from it. This is a divergence, and the incumbent's answer is the poorer one: the
+  test wrote a message, and a failure without it says less.
+- **Left out: `toMatchSnapshot()`.** Pest's first argument is a message; Crucible's is the
+  snapshot's name. Changing it would rename every named snapshot; that is its own decision.
+
+✓ `tests/unit/Dialect/FailureMessage.crucible.md`, 5 tests; with the source reverted, 4 fail. The
+fifth, the negated wording, held before: the message was exported among the arguments already.
+
+### D-222: a member served through `__get` reads as its value
+
+`expect($response)->headers` was null when `headers` is served through `__get`: `member()` asked
+`property_exists()` first, false for a magic property. Pest 5.4.0's `retrieve()` reads
+`$value->$key ?? null`, which asks `__isset` and then `__get`. Crucible reads a declared property
+as before, then a served one, then an `ArrayAccess` offset: on an object that has both, the property
+wins, as in Pest, and an offset with no property is still read, as Crucible read it before.
+
+✓ `tests/unit/Dialect/MagicMember.crucible.md`, 3 tests; with the source reverted, 2 fail. The third,
+a member `__isset` denies, is null either way.
+

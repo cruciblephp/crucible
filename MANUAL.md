@@ -340,6 +340,7 @@ cell. These are the known differences:
 | `toThrow()` with an interface, e.g. `toThrow(Throwable::class)` | reads the interface name as a message fragment, so it fails, and `not->toThrow(Throwable::class)` passes, even when an exception was thrown | matches the interface as a type. `->quirks(Quirk::ThrowInterfaceAsMessage)` in `crucible.php` restores Pest's reading (`LucianoPereira\Crucible\Configuration\Quirk`) |
 | Arch rules with `->not` | `->not->toUse(...)` | no `not` on arch rules: state the allowed set with `toOnlyUse()`, or use `toUseNothing()` / `toBeUsedInNothing()` |
 | A plugin's custom expectation typed with Pest's own class, like pest-plugin-laravel's `toBeCollection()` | works | fails when used: its closure declares `Pest\Expectation` as the return type, and Crucible can't pretend to be that class without hiding the real one |
+| A message given to `expect()`, as in `expect($total, 'the cart total')->toBe(3)` | `expect()` takes one argument, so the message is dropped | the message is shown on a failure of any matcher on that value that has no message of its own. A matcher's own message, `->toBe(3, 'the cart total')`, works in both |
 
 Only one of these is Pest giving a wrong answer. `toThrow()` contradicts itself: for the same
 thrown `InvalidArgumentException`, `toThrow(InvalidArgumentException::class)` passes and so does
