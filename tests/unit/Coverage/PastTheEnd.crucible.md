@@ -89,7 +89,15 @@ it('measures a file loaded inside the window as one loaded before it', function 
         $driver->start();
         require_once $file;
         (new PastTheEndTwo())->a();
-        $lines = $driver->stop()->lines[$file] ?? [];
+        // The driver keys a file by the path PHP loaded it under, which on
+        // Windows may be the long form of a short temporary path.
+        $lines = [];
+
+        foreach ($driver->stop()->lines as $path => $measured) {
+            if (realpath($path) === realpath($file)) {
+                $lines = $measured;
+            }
+        }
 
         expect(array_keys(array_filter($lines, static fn (int $hits): bool => $hits !== -2)))->toBe([7, 12]);
         expect(max(array_keys($lines)))->toBeLessThanOrEqual(14);
