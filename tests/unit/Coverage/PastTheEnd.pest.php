@@ -99,7 +99,15 @@ function pastTheEndFile(): string
 
         $class = new ReflectionClass($name);
         $class->getMethod('a')->invoke($class->newInstance());
-        $lines = $driver->stop()->lines[$file] ?? [];
+        // The driver keys a file by the path PHP loaded it under, which on
+        // Windows may be the long form of a short temporary path.
+        $lines = [];
+
+        foreach ($driver->stop()->lines as $path => $measured) {
+            if (\realpath($path) === \realpath($file)) {
+                $lines = $measured;
+            }
+        }
 
         \expect(\array_keys(\array_filter($lines, static fn(int $hits): bool => $hits !== -2)))->toBe([7, 12]);
         \expect(\array_filter(\array_keys($lines), static fn(int $line): bool => $line > 14))->toBe([]);
