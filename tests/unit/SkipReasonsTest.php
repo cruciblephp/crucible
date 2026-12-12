@@ -69,6 +69,7 @@ final class SkipReasonsTest extends TestCase
         'The Laravel oracle is not installed with Crucible, so migration parity cannot be exercised.'           => 'the Livewire/Laravel oracle with Crucible path-installed, which the migration parity probe executes',
         'The SARIF schema is fetched as an oracle (sarif-schema/), which is not present.'                       => 'the OASIS SARIF schema, which is normative and not ours to vendor',
         'xdebug is loaded without coverage mode.'                                                               => 'xdebug in coverage mode (-d xdebug.mode=coverage)',
+        'Xdebug is not loaded in coverage mode.'                                                                => 'xdebug loaded and in coverage mode (-d xdebug.mode=coverage), the one driver that reports a line past a file\'s last',
         'pcov is loaded but disabled.'                                                                          => 'pcov enabled (-d pcov.enabled=1)',
         'xdebug is in debug mode, so a clean child mode is not available.'                                      => 'an xdebug that is not running a debugger — the supervisor leaves an attached step-debugging session alone in the child',
         'phpstan is not installed (require-dev).'                                                               => 'the phpstan dev dependency',

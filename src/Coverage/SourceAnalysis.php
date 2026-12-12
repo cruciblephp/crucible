@@ -23,6 +23,7 @@ use function is_array;
 use function is_file;
 use function ltrim;
 use function preg_match;
+use function rtrim;
 use function str_starts_with;
 use function strpbrk;
 use function strtolower;
@@ -81,11 +82,13 @@ final readonly class SourceAnalysis
      * @param array<string, SourceClass> $classes    keyed by fully qualified name
      * @param array{total: int, comments: int, code: int} $lines the file's line counts, as the XML report's <lines> metric wants them
      * @param array<int, true> $braceLines lines holding nothing but a closing brace, keyed by line
+     * @param int $lastLine the last line holding anything but whitespace; 0 when the file is unknown
      */
     private function __construct(
         public array $classes,
         public array $lines = ['total' => 0, 'comments' => 0, 'code' => 0],
         public array $braceLines = [],
+        public int $lastLine = 0,
     ) {}
 
     /**
@@ -414,7 +417,7 @@ final readonly class SourceAnalysis
 
         $braceLines = self::braceLines($source);
 
-        return new self($classes, self::lineCounts($source, $tokens), $braceLines);
+        return new self($classes, self::lineCounts($source, $tokens), $braceLines, self::lastLine($source));
     }
 
     /**
@@ -455,6 +458,18 @@ final readonly class SourceAnalysis
         }
 
         return $lines;
+    }
+
+    /**
+     * The last line that holds anything. Xdebug reports the file's own
+     * implicit return one line past it, executed whenever the file loads
+     * inside a test; no one wrote that line.
+     */
+    private static function lastLine(string $source): int
+    {
+        $trimmed = rtrim($source);
+
+        return $trimmed === '' ? 0 : substr_count($trimmed, "\n") + 1;
     }
 
     /**
